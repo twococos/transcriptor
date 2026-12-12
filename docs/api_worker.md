@@ -212,6 +212,18 @@ confiances a 0,001. Comprovat amb les 294 anàlisis de la cache: mitjana de 34 K
   `words` (Fase 8). Si el `youtubeUrl` de la cançó canvia, l'anàlisi deixa de ser vigent
   (`getCurrentSongAnalysis`).
 
+## Ús de l'anàlisi: `GET /api/songs/{id}/analysis`
+
+No és part del protocol del worker: és com la llegeix la resta del canconer (el reproductor «Toca-la» de la pàgina de cada cançó). Mateix
+accés que `GET /api/songs/{id}`.
+
+- `200 { analysis, meta: { format_version, app_version, device, lyrics_source, created_at } }`, amb
+  l'anàlisi en format compacte v2.
+- `?sync=1`: hi afegeix `sync`, la sincronització amb el `content` actual calculada al moment
+  (`src/lib/transcriber/sync.ts`): temps de cada línia, paraula i `<ch>`, seccions, qualitat i
+  informe de diferències. Detall a `docs/sync.md`.
+- `404` si la cançó no existeix o no té anàlisi vigent.
+
 ## Actualització de les anàlisis (feines `update`)
 
 Quan el transcriptor millora (p. ex. la correcció de pulsacions de la 0.1.9), les anàlisis que ja són al

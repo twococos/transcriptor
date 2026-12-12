@@ -17,11 +17,15 @@ Avui les cançons entren al Cançoner via importadors que fan scraping de webs d
 - **Sense `allin1`**: depèn de `natten` (extensió C++/CUDA sense versió per a Windows, i fixada a una versió antiga) i de `madmom` (difícil d'instal·lar en Python recent). Ritme amb **Beat This!** (només PyTorch) i estructura amb una **detecció pròpia per repeticions**. Tampoc s'usa **Essentia**, que no té versió per a Windows: la tonalitat surt dels acords.
 - **CPU i GPU**: el codi detecta el dispositiu (`--device auto|cpu|cuda`) i tria precisió i models segons el que hi hagi.
 
-**Estat (2026-10-15)**: Fases 0-7 fetes (Fase 7 sense provar l'instal·lador en un Windows net). La
+**Estat (2026-10-16)**: Fases 0-7 fetes; app 0.1.7 amb estadístiques per feina, nom des del servidor i classificacions (pla a `.claude/PLAN_MILLORES_APP.md`) (Fase 7 sense provar l'instal·lador en un Windows net). La
 Fase 6 és a la branca `transcripcio` del canconer, provada d'extrem a extrem contra `next dev` amb una
 còpia de la BD, però encara sense fusionar ni desplegar. Protocol a `docs/api_worker.md`. Benchmark de
 108 cançons: acords majmin 90 %, estructura 74 %, col·locació 46 %, to 98/108 (vegeu
 `docs/benchmark.md`).
+
+**Fase 8, pas 1 (2026-10-19)**: `syncAnalysis(anàlisi, content)` feta al canconer (branca
+`transcripcio`, sense desplegar) amb l'endpoint `GET /api/songs/[id]/analysis?sync=1`. 97/108
+cançons del benchmark amb sincronització vàlida. Pla a `.claude/PLAN_SYNC.md`; resultats a `docs/sync.md`.
 
 **Decisions de la Fase 6** (2026-10-15):
 - **L'anàlisi és immutable**: és la sortida de la màquina (què passa a l'àudio) i no s'edita mai. Es
@@ -223,7 +227,7 @@ Decisions a l'inici del document. Protocol complet a `docs/api_worker.md`.
 **Pendent per tancar la fase**: fusionar la branca i desplegar; crear un worker a l'admin de producció i processar-hi 5 cançons reals des del PC.
 
 ### Fase 7 — App de Windows per a col·laboradors
-- **Instal·lador petit** (Inno Setup, unes desenes de MB) amb `uv` i ffmpeg portable. Al primer arrencament: detecta si hi ha GPU NVIDIA, instal·la PyTorch CPU o CUDA amb `uv` (0,5-2,5 GB) i descarrega els models (~3-5 GB) un sol cop. Una sola versió de l'instal·lable, sense necessitat de Python previ.
+- **Instal·lador petit** (MSI amb WiX, ~31 MB, amb `uv` i Python oficial signat: l’Inno Setup el bloqueja Smart App Control, vegeu installer/README.md). Al primer arrencament: detecta si hi ha GPU NVIDIA, instal·la PyTorch CPU o CUDA amb `uv` (0,5-2,5 GB) i descarrega els models (~3-5 GB) un sol cop. Una sola versió de l'instal·lable, sense necessitat de Python previ.
 - **App a la barra de tasques** (PySide6 o UI web local): enganxar el token, interruptor activar/desactivar, "només quan l'ordinador estigui inactiu", límit de nuclis, arrencar amb Windows, estat (cançó actual, fetes, temps mitjà).
 - **Actualitzacions**: autoactualització quan l'API demana una versió mínima més nova; `yt-dlp` s'actualitza sol (YouTube canvia sovint).
 - Sense certificat de signatura de codi apareix l'avís de SmartScreen ("Executa igualment"). Acceptable per a amics; signar-lo costa ~100-300 €/any.
@@ -231,7 +235,7 @@ Decisions a l'inici del document. Protocol complet a `docs/api_worker.md`.
 
 ### Fase 8 (opcional, futur): explotar l'anàlisi
 - Visor sincronitzat (lletra/acords seguint el vídeo) i acompanyaments a partir de `beats` + `chords`.
-- Primer pas: la funció de sincronització (TS, al canconer) `sync(anàlisi, content) → { temps de cada <ch>, inici/fi de cada línia, qualitat }`, calculada al moment (vegeu les decisions de la Fase 6). Validar-la amb les cançons del benchmark, que tenen anàlisi i `content` revisat.
+- ✅ Primer pas (pla a `.claude/PLAN_SYNC.md`, resultats a `docs/sync.md`): la funció de sincronització (TS, al canconer) `sync(anàlisi, content) → { temps de cada <ch>, inici/fi de cada línia, qualitat }`, calculada al moment (vegeu les decisions de la Fase 6). Validar-la amb les cançons del benchmark, que tenen anàlisi i `content` revisat.
 - Fine-tuning del model d'acords amb el repertori propi si el benchmark mostra errors sistemàtics.
 
 ---
