@@ -97,7 +97,7 @@ La traça la graven `pipeline.executa(traca=...)`, `fonts/aplica.aplica` i
 | `acords_fonts` | acords finals amb `origen` (àudio / confirmat / substituït) |
 | `estructura` | elements de `merge.colloca` + seccions de `structure.detecta` + el content en aquest punt |
 | `seccions_fonts` | seccions després de contrastar-les amb les tabs (amb `vot_cua`) + content |
-| `quadra` | per secció: candidata, frontera triada, compassos, cost desglossat; seccions eliminades; cues escrites al final de la línia |
+| `quadra` | per secció: candidata, frontera triada, compassos, cost desglossat; seccions eliminades; acords sense veu de les seccions amb lletra passats a les línies |
 | `final` | elements, seccions i content finals |
 
 `genera.completa` hi afegeix les dades següents. També el fa servir el worker, des de

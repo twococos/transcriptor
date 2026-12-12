@@ -21,9 +21,11 @@ salt ha de passar del final d'un compàs a l'inici d'un altre. Aquí:
    estrofa no surten com a «Instrumental», i un solo de 8 compassos continua sent una secció.
 5. Les seccions de menys de MIN_COMPASSOS són errors: s'uneixen a l'anterior.
 6. Les zones instrumentals es parteixen per les fronteres, i els acords de després d'una línia que
-   cauen a la secció següent hi passen com a entrada instrumental. Una cua de fins a MAX_CUA_LINIA
-   compassos s'escriu al final de l'última línia, després de la lletra.
-7. Després del títol de secció sempre hi ha l'acord amb què comença, encara que ja sonés
+   cauen a la secció següent hi passen com a entrada instrumental.
+7. Una secció amb lletra no té compassos instrumentals: els acords sense veu de l'inici van a
+   l'inici de la primera línia (abans de la lletra), i els del mig i del final, al final de la
+   línia anterior (`_sense_compassos`).
+8. Després del títol de secció sempre hi ha l'acord amb què comença, encara que ja sonés
    (merge.colloca no repeteix l'acord que sonava, però una secció pot venir d'una altra).
 """
 
@@ -49,7 +51,6 @@ COST_SECCIO_DEFECTE = 1.5  # Instrumental, Solo, Interludi...
 COST_CUA = 0.6  # per compàs sense veu al final d'una secció amb lletra, a partir del segon
 COST_CAP = 0.5  # per compàs sense veu a l'inici d'una secció amb lletra (sense l'anacrusi)
 BO_FONTS = 1.5  # × vot de les tabs (de -1, és una secció pròpia, a 1, és cua o cap)
-MAX_CUA_LINIA = 4  # compassos de cua que s'escriuen al final de l'última línia
 REPETIBLES = ("Estrofa", "Tornada", "Pre-tornada")
 
 
@@ -159,26 +160,57 @@ def _n_compassos(e: dict, compas: float) -> int:
     return sum(p[1] == 1 for p in puls) + (puls[0][1] != 1)
 
 
-def _cua_a_la_linia(elems: list[dict], compas: float, sonant) -> list[dict]:
-    """Les zones instrumentals curtes després de l'última línia d'una secció amb lletra: els seus
-    canvis d'acord van al final de la línia, després de la lletra (sense compassos)."""
-    k = max((i for i, e in enumerate(elems) if e["tipus"] == "linia"), default=None)
-    cua = elems[k + 1:] if k is not None else []
-    if not cua or any(e["tipus"] != "instrumental" for e in cua):
-        return elems
-    if sum(_n_compassos(e, compas) for e in cua) > MAX_CUA_LINIA:
-        return elems
-    linia = elems[k]
-    anterior = linia["acords"][-1][1] if linia["acords"] else sonant(linia["end"])
-    pos = len(linia["text"])
-    nous = []
-    for e in cua:
-        for etiqueta, t in e["acords"]:
-            if etiqueta and etiqueta != anterior:
+def _sense_compassos(elems: list[dict], sonant) -> tuple[list[dict], list[list]]:
+    """Una secció amb lletra no té compassos instrumentals ("| ' ' '"): els acords de les zones sense
+    veu van a les línies. Els de l'inici, abans de la primera línia; els del mig, al final de la
+    línia anterior; els de la cua, al final de l'última. Si la línia següent no comença amb un acord,
+    l'últim de la zona hi va a l'inici (és el que sona quan entra la veu). Retorna els elements i els
+    acords que s'han mogut ([etiqueta, temps])."""
+    if not any(e["tipus"] == "linia" for e in elems):
+        return elems, []
+    sortida: list[dict] = []
+    pendents: list[list] = []
+    moguts: list[list] = []
+
+    def sona_al_final(linia: dict | None):
+        if linia is None:
+            return None
+        return linia["acords"][-1][1] if linia["acords"] else sonant(linia["end"])
+
+    def al_final(linia: dict, acords: list[list]) -> dict:
+        anterior, pos, nous = sona_al_final(linia), len(linia["text"]), []
+        for etiqueta, t in acords:
+            if etiqueta != anterior:
                 pos += 1
                 nous.append([pos, etiqueta, t])
                 anterior = etiqueta
-    return elems[:k] + [{**linia, "acords": linia["acords"] + nous}]
+        return {**linia, "acords": linia["acords"] + nous}
+
+    for e in elems:
+        if e["tipus"] != "linia":
+            acords = [list(a) for a in e["acords"] if a[0]]
+            pendents.extend(acords)
+            moguts.extend(acords)
+            continue
+        if pendents:
+            previa = sortida[-1] if sortida else None
+            if not any(a[0] <= merge.MARGE_REPETICIO_INICI for a in e["acords"]):
+                etiqueta, t = pendents.pop()
+                e = {**e, "acords": [[0, etiqueta, t]] + e["acords"]}
+            primer = next((a[1] for a in e["acords"] if a[0] <= merge.MARGE_REPETICIO_INICI), None)
+            if previa is not None:
+                sortida[-1] = al_final(previa, pendents)
+            else:
+                # Abans de la lletra: posicions negatives, que el render escriu abans del text
+                cap = [a for k, a in enumerate(pendents) if k == 0 or a[0] != pendents[k - 1][0]]
+                if cap and cap[-1][0] == primer:
+                    cap.pop()
+                e = {**e, "acords": [[k - len(cap), et, t] for k, (et, t) in enumerate(cap)] + e["acords"]}
+            pendents = []
+        sortida.append(e)
+    if pendents:
+        sortida[-1] = al_final(sortida[-1], pendents)
+    return sortida, moguts
 
 
 def _cost_traca(i: int, s: dict, cands, fronteres, fi_idx, terres, durada, instr, fi_bar, moda,
@@ -368,12 +400,10 @@ def quadra(elements: list[dict], seccions: list[dict], beats: list[dict], acords
             l = elems[0] = {**l, "acords": [[0, et, l["start"]]] + [a for a in l["acords"] if a[0] > 0]}
 
     for si, elems in enumerate(per_seccio):
-        per_seccio[si] = _cua_a_la_linia(elems, compas, sonant)
-        if traca is not None and len(per_seccio[si]) < len(elems):
-            linia = per_seccio[si][-1]
-            nous = linia["acords"][len(elems[len(per_seccio[si]) - 1]["acords"]):]
+        per_seccio[si], moguts = _sense_compassos(elems, sonant)
+        if traca is not None and moguts:
             traca.passos["quadra"]["cues"].append(net({"seccio": seccions[si]["label"], "start": inicis[si],
-                                                       "acords": [[a[1], a[2]] for a in nous]}))
+                                                       "acords": moguts}))
 
     nous_elements: list[dict] = []
     noves: list[dict] = []

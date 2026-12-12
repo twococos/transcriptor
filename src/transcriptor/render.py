@@ -37,11 +37,16 @@ def _amplada(etiqueta: str) -> int:
 
 
 def linia_amb_acords(text: str, acords: list[list]) -> str:
-    """Insereix `<ch>` a les posicions de caràcter. Les posicions més enllà del text van al final."""
+    """Insereix `<ch>` a les posicions de caràcter. Les posicions més enllà del text van al final, i
+    les negatives, abans del text, separades per l'amplada de l'acord."""
     # "<" i ">" dins la lletra trencarien el format de la BD (parse de model.ts del canconer)
     text = text.replace("<", "‹").replace(">", "›")
     sortida, cursor, darrer = [], 0, None
     for pos, etiqueta, *_ in sorted(acords, key=lambda a: a[0]):
+        if pos < 0:
+            # Acord abans de la lletra (compassos sense veu a l'inici d'una secció amb lletra)
+            sortida.append(f"<ch>{etiqueta}</ch>" + " " * _amplada(etiqueta))
+            continue
         if pos > len(text):
             # Acord després del final de la lletra: separat per un espai, o per l'amplada de l'acord
             # anterior si també és després de la lletra (perquè no es trepitgin)

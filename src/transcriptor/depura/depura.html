@@ -1291,7 +1291,7 @@ function fontsContent() {
     ["seccions_fonts", "2 · Seccions de les tabs", T.nomes_analisi ? "" : P.seccions_fonts.content, T.capo,
       "<b>Pas 2 · Seccions de les tabs</b>: després de corregir els noms i les fronteres de les seccions amb les que porten escrites les tabs."],
     ["final", T.nomes_analisi ? "Content" : "3 · Final", T.content, T.capo,
-      "<b>Pas 3 · Final</b>: després de <i>quadra</i> (seccions amb un nombre de compassos múltiple de 4, cues instrumentals al final de la línia) i del render. És el que es publica."],
+      "<b>Pas 3 · Final</b>: després de <i>quadra</i> (seccions amb un nombre de compassos múltiple de 4, sense compassos instrumentals dins de les seccions amb lletra) i del render. És el que es publica."],
   ];
   return f.filter(([, , c]) => c);
 }
@@ -1534,7 +1534,7 @@ function dibuixaSeccions() {
     `inici = frontera triada. Cost: llargada (0 si múltiple de 4, −1 la moda), secció instrumental (+ vot de les tabs), cua (compassos sense veu al final), posició (moure / cap / −canvi d'acord).</div>` +
     `<table><thead><tr><th>Secció</th><th>Instr.</th><th>Candidata</th><th>Inici</th><th>Comp. cand.</th><th>Compassos</th><th>Moda</th><th>Fi lletra</th><th>Vot cua</th>` +
     `<th>Llargada</th><th>Secció</th><th>Cua</th><th>Posició</th></tr></thead><tbody>${files}</tbody></table></div>` +
-    `<div class="panel" style="margin-bottom:10px"><h3>Cues escrites al final de la línia</h3>${cues ? `<ul>${cues}</ul>` : "<span class='muted'>Cap</span>"}</div>` +
+    `<div class="panel" style="margin-bottom:10px"><h3>Acords sense veu passats a les línies</h3>${cues ? `<ul>${cues}</ul>` : "<span class='muted'>Cap</span>"}</div>` +
     `<div class="panel"><h3>Rodes de les zones instrumentals</h3><table><thead><tr><th>Secció</th><th>Zona</th><th>Compassos</th><th>Rodes comprimides</th>` +
     `<th>Quasi-rodes (≥ 75 %, no comprimides)</th></tr></thead><tbody>${rodes || "<tr><td colspan=5 class='muted'>Sense zones instrumentals amb compassos</td></tr>"}</tbody></table></div>`;
 }
@@ -1589,7 +1589,7 @@ function detecta(T) {
     if (n % 4) p.push(["Secció que no és múltiple de 4", s.start, `${s.name}: ${n} compassos`]);
     if (INSTR.includes(s.label) && n < 4) p.push(["Instrumental curt", s.start, `${s.name}: ${n} compassos`]); }
   for (const s of P.quadra?.seccions || []) if (s.eliminada) p.push(["Secció eliminada per quadra", s.candidata, `${s.label} (${s.compassos_candidata} compassos candidats)`]);
-  for (const c of P.quadra?.cues || []) p.push(["Cua escrita al final de la línia", c.acords[0]?.[1] ?? c.start, `${c.seccio}: ${c.acords.map((a) => a[0]).join(" ")}`]);
+  for (const c of P.quadra?.cues || []) p.push(["Acords sense veu passats a les línies", c.acords[0]?.[1] ?? c.start, `${c.seccio}: ${c.acords.map((a) => a[0]).join(" ")}`]);
   const fin = P.acords_fonts.segs, aud = P.acords_audio.segs;
   for (const s of fin) {
     if (s.conf != null && s.conf < 0.3) p.push(["Acord de confiança baixa", s.start, `${s.label} (conf ${s.conf})`]);
