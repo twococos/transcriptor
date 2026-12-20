@@ -70,6 +70,22 @@ class ErrorDescarrega(RuntimeError):
         self.permanent = permanent
 
 
+# YouTube rebutja de tant en tant la baixada de l'àudio (HTTP 403) tot i haver donat les dades del vídeo;
+# sol passar amb un client concret (sobretot visionos) i torna a anar en un altre intent. Després del
+# primer intent: sense la cache de yt-dlp (player JS i fitxes desades), sense el client visionos i amb
+# web_embedded, que no necessita PO token.
+INTENTS_403 = (
+    [],
+    ["--rm-cache-dir"],
+    ["--extractor-args", "youtube:player_client=default,-visionos"],
+    ["--extractor-args", "youtube:player_client=web_embedded"],
+)
+
+
+def _es_403(error: str) -> bool:
+    return "http error 403" in error.lower()
+
+
 def descarrega(entrada: str, desti: Path) -> dict:
     """Escriu `desti` (WAV) i retorna metadades {title, artist, duration_s, youtube_id, url|fitxer}."""
     if not es_url(entrada):
@@ -82,18 +98,25 @@ def descarrega(entrada: str, desti: Path) -> dict:
         url = f"https://www.youtube.com/watch?v={yid}"  # treu llistes i altres paràmetres
     args_js, entorn = _entorn_js()
     with tempfile.TemporaryDirectory(prefix="tx-") as tmp:
-        sortida = subprocess.run(
-            [sys.executable, "-m", "yt_dlp", "--no-warnings", "--no-playlist", *args_js,
-             "-f", "bestaudio/best", "--ffmpeg-location", ffmpeg(),
-             "-o", str(Path(tmp) / "audio.%(ext)s"),
-             "--no-simulate", "--print", "%(id)s\t%(title)s\t%(channel)s\t%(duration)s",
-             url],
-            capture_output=True, text=True, encoding="utf-8", errors="replace", env=entorn,
-            creationflags=SENSE_FINESTRA,  # els fills (ffmpeg, deno) hereten la consola amagada
-        )
-        if sortida.returncode != 0:
+        for i, extra in enumerate(INTENTS_403):
+            for parcial in Path(tmp).iterdir():  # restes d'un intent fallit (.part, .ytdl)
+                parcial.unlink()
+            sortida = subprocess.run(
+                [sys.executable, "-m", "yt_dlp", "--no-warnings", "--no-playlist", *args_js, *extra,
+                 "-f", "bestaudio/best", "--ffmpeg-location", ffmpeg(),
+                 "-o", str(Path(tmp) / "audio.%(ext)s"),
+                 "--no-simulate", "--print", "%(id)s\t%(title)s\t%(channel)s\t%(duration)s",
+                 url],
+                check=False, capture_output=True, text=True, encoding="utf-8", errors="replace", env=entorn,
+                creationflags=SENSE_FINESTRA,  # els fills (ffmpeg, deno) hereten la consola amagada
+            )
+            if sortida.returncode == 0:
+                break
             error = sortida.stderr.strip()[-500:] or f"yt-dlp ha sortit amb el codi {sortida.returncode}"
-            raise ErrorDescarrega(error, permanent=any(e in error.lower() for e in ERRORS_PERMANENTS))
+            if not _es_403(error) or i == len(INTENTS_403) - 1:
+                raise ErrorDescarrega(error, permanent=any(e in error.lower() for e in ERRORS_PERMANENTS))
+            log.warning("YouTube ha respost 403 (intent %d de %d); es torna a provar amb %s",
+                        i + 1, len(INTENTS_403), " ".join(INTENTS_403[i + 1]))
         fitxers = list(Path(tmp).glob("audio.*"))
         if not fitxers:
             raise RuntimeError(f"yt-dlp no ha generat cap fitxer: {sortida.stderr[-500:]}")
