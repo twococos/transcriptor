@@ -10,6 +10,14 @@ Pes d'una tab a cada pulsació = prior del lloc × valoració × encaix global a
 local (finestres de 8 compassos: una tab d'una altra versió, o amb un pont equivocat, perd el pes
 allà on no encaixa) × àncora (alinea.py: menys pes lluny de la lletra i als acords heretats).
 
+Una sola font no tomba un àudio segur (la bonificació d'un grup és com a molt LAMBDA); quan diversos
+grups independents voten el mateix acord a la mateixa pulsació, la bonificació d'aquell acord es
+multiplica per 1 + BO_ACORD·(grups − 1).
+
+Talls: si les fonts canvien d'acord en una pulsació de dins el compàs, el Viterbi rebaixa el cost dels
+patrons que hi tallen (`suport_tall`, 0–1): els patrons cars hi són contra les vacil·lacions de BTC,
+però si les tabs hi escriuen el canvi, l'àudio ha de poder decidir-ho sense aquest fre.
+
 Còpies: dues tabs independents coincideixen en els acords però no en com tallen les línies ni en
 la columna exacta de cada acord. Si s'assemblen massa, són la mateixa transcripció copiada d'una
 web a una altra i formen un grup que vota com una sola font.
@@ -33,6 +41,8 @@ ENCAIX_PLE = 0.8  # a partir d'aquí, pes complet
 MIN_ENCAIX_LOCAL = 0.3
 LLINDAR_COPIA = 0.6  # Jaccard de línies (text + acords a la columna) a partir del qual són còpies
 LAMBDA = 1.5  # bonificació (en unitats de log p per pulsació) d'un grup amb pes 1
+SUPORT_PLE = 0.5  # pes de les fonts que canvien d'acord en una pulsació a partir del qual el tall és segur
+BO_ACORD = 0.5  # per cada grup independent més que vota exactament el mateix acord a la mateixa unitat
 SEMBLANCA = {"igual": 1.0, "tercera": 0.6, "arrel": 0.3}
 MIN_SUPORT_GRAFIA = 0.5  # fracció del pes que ha de dir la mateixa grafia per adoptar-la
 
@@ -49,6 +59,7 @@ class Font:
 class Consens:
     fonts: list[Font]
     bonificacio: np.ndarray  # U × K
+    suport_tall: np.ndarray  # U: 0–1, com de segur és que les fonts hi canvien d'acord
     descartades: list[tuple[Alineacio | None, str]]  # (alineació, motiu)
     n_grups: int
 
@@ -137,7 +148,21 @@ def calcula(alineacions: list[Alineacio | None], g: Graella, tabs_descartades: l
     U, K = g.p_unitat.shape
     S = _matriu_semblanca(g.etiquetes)
     bonificacio = np.zeros((U, K))
+    n_grups_acord = np.zeros((U, K))
+    suport = np.zeros(U)
     for membres in grups.values():
+        diu = np.zeros((U, K), dtype=bool)
+        for f in membres:
+            u = np.where((f.al.k_unitat >= 0) & (f.pes_unitat > 0))[0]
+            diu[u, f.al.k_unitat[u]] = True
+        n_grups_acord += diu
+        canvi_grup = np.zeros(U)
+        for f in membres:
+            k = f.al.k_unitat
+            canvi = np.zeros(U, dtype=bool)
+            canvi[1:] = (k[1:] >= 0) & (k[:-1] >= 0) & (k[1:] != k[:-1])
+            canvi_grup = np.maximum(canvi_grup, np.where(canvi, f.pes_unitat, 0.0))
+        suport += canvi_grup
         vots = np.zeros((U, K))
         total = np.zeros(U)
         for f in membres:
@@ -147,7 +172,9 @@ def calcula(alineacions: list[Alineacio | None], g: Graella, tabs_descartades: l
         maxim = np.max([f.pes_unitat * (f.al.k_unitat >= 0) for f in membres], axis=0)
         escala = np.where(total > 0, maxim / np.maximum(total, 1e-9), 0.0)
         bonificacio += vots * escala[:, None]
-    return Consens(fonts=fonts, bonificacio=LAMBDA * bonificacio, descartades=descartades, n_grups=len(grups))
+    bonificacio *= 1.0 + BO_ACORD * np.maximum(n_grups_acord - 1, 0)
+    return Consens(fonts=fonts, bonificacio=LAMBDA * bonificacio, suport_tall=np.clip(suport / SUPORT_PLE, 0.0, 1.0),
+                   descartades=descartades, n_grups=len(grups))
 
 
 def grafia(segs: list[dict], vores: np.ndarray, cons: Consens, etiquetes: list[str]) -> None:

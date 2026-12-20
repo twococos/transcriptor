@@ -121,11 +121,12 @@ def graella_acords(ritme: dict, probs: np.ndarray, per_trama: float, durada: flo
             "p_unitat": p_unitat, "desfasament": desfasament}
 
 
-def acords_de_graella(gr: dict, cfg: Config, bonificacio: np.ndarray | None = None) -> list[dict]:
+def acords_de_graella(gr: dict, cfg: Config, bonificacio: np.ndarray | None = None,
+                      suport_tall: np.ndarray | None = None) -> list[dict]:
     """Viterbi per compàs (amb la bonificació de les fonts externes, si n'hi ha) → segments d'acord."""
     compas, p_unitat, desfasament = gr["compas"], gr["p_unitat"], gr["desfasament"]
     if len(compas["beats"]) >= 8:
-        cami = chords_clean.viterbi_compas(p_unitat, compas["beats"], desfasament, bonificacio)
+        cami = chords_clean.viterbi_compas(p_unitat, compas["beats"], desfasament, bonificacio, suport_tall)
     else:
         inici_compas = np.array([False] * desfasament + [b["beat"] == 1 for b in compas["beats"]] + [False])
         logp_extra = p_unitat if bonificacio is None else p_unitat * np.exp(bonificacio)
@@ -422,7 +423,7 @@ def executa(entrada: Entrada, cfg: Config | None = None, perfil: Perfil | None =
         g = Graella(vores=gr["vores"], p_unitat=gr["p_unitat"], etiquetes=gr["etiquetes"], beats=compas["beats"],
                     desfasament=desfasament, paraules=paraules)
         try:
-            fonts_res = fonts_aplica.aplica(tabs, g, segs, lambda b: acords_de_graella(gr, cfg, b), traca)
+            fonts_res = fonts_aplica.aplica(tabs, g, segs, lambda b, s: acords_de_graella(gr, cfg, b, s), traca)
             segs = fonts_res.segs
         except Exception:  # noqa: BLE001 — les fonts són un extra: sense elles l'anàlisi serveix
             log.warning("No s'han pogut aplicar les fonts d'acords", exc_info=True)

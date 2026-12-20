@@ -39,9 +39,9 @@ def test_aplica_amb_traca_dona_el_mateix():
     tabs = [_tab("ultimate_guitar", ["C", "F", "G", "C"]), _tab("cifraclub", ["C", "F", "G", "C"], separador=" ")]
     g, gr = _escenari(AUDIO, segon="F")
     segs = acords_de_graella(gr, Config())
-    sense = aplica.aplica(tabs, g, [dict(s) for s in segs], lambda b: acords_de_graella(gr, Config(), b))
+    sense = aplica.aplica(tabs, g, [dict(s) for s in segs], lambda b, s=None: acords_de_graella(gr, Config(), b, s))
     t = Traca()
-    amb = aplica.aplica(tabs, g, [dict(s) for s in segs], lambda b: acords_de_graella(gr, Config(), b), t)
+    amb = aplica.aplica(tabs, g, [dict(s) for s in segs], lambda b, s=None: acords_de_graella(gr, Config(), b, s), t)
     assert amb.segs == sense.segs and amb.fonts == sense.fonts
     f = t.passos["fonts"]
     assert [x["site"] for x in f["tabs"]] == ["ultimate_guitar", "cifraclub"]

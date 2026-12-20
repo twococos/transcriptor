@@ -12,7 +12,10 @@ sobre la graella de pulsacions, on comparar-les és trivial (consens.py).
    QUIN acord i en quin ordre; l'àudio decideix ON comença exactament (a prop de l'àncora, millor a
    terra o a mig compàs, on l'àudio l'admet millor). Les línies només d'acords (intro, solo) es
    poden repetir senceres; entre seccions de la tab hi pot haver trams sense opinió (instrumentals
-   que la tab no escriu); i es pot saltar un acord (amb cost) si la tab en té de més.
+   que la tab no escriu); i es pot saltar un acord (amb cost) si la tab en té de més. Un acord escrit
+   sobre una síl·laba aparellada no es pot saltar (cost alt) i l'àudio només en decideix la posició
+   (emissió amb terra): així la tab diu el que diu encara que l'àudio no hi estigui d'acord, i és el
+   consens qui decideix (abans la DP se'l saltava i la tab semblava encaixar al 100 %).
 4. **Transport**: el que fa coincidir més l'histograma d'acords de la tab amb el de l'àudio (les
    tabs sovint estan en un altre to o amb un capo que no declaren).
 """
@@ -36,7 +39,10 @@ TOLERANCIA_ANCORA = 0.75  # pulsacions: la tab posa l'acord una síl·laba amunt
 COST_ANCORA = 1.5  # per pulsació més enllà de la tolerància
 MAX_COST_ANCORA = 8.0
 COST_TEMPS_FEBLE = {1: 0.0, "mig": 0.3, None: 1.0}  # inici d'acord a terra, a mig compàs, o a un altre temps
-COST_SALT = 3.0  # saltar-se un acord de la tab
+COST_SALT = 3.0  # saltar-se un acord de la tab (heretat o sense àncora)
+COST_SALT_ANCORAT = 12.0  # saltar-se un acord escrit sobre una síl·laba aparellada: gairebé mai
+TERRA_EMISSIO = 0.5  # per unitat: un acord ancorat costa com a molt això encara que l'àudio no l'admeti…
+FINESTRA_TERRA = 4  # …però només fins a aquestes pulsacions després de l'àncora (després, l'àudio mana)
 COST_BUIT = 0.8  # per unitat sense opinió (només entre seccions de la tab i als extrems)
 COST_BUCLE = 0.5  # tornar a començar una línia només d'acords
 PLAUSIBLE = 0.25  # l'acord de la tab és plausible si p ≥ això · pmax (o és entre els 3 primers)
@@ -149,6 +155,10 @@ def _aparella_paraules(tab: Tab, paraules: list[dict]):
     return per_linia, linia_paraula, aparellades, len(ref)
 
 
+def _cols_paraules(text: str) -> list[tuple[int, int]]:
+    return [(m.start(), m.end()) for m in _RE_TOKEN.finditer(text)]
+
+
 def _ancora(col: int, tokens: list[tuple[int, int, float, float]]) -> float | None:
     """Temps de l'acord a la columna `col` d'una línia amb les subparaules aparellades `tokens`."""
     if not tokens:
@@ -229,11 +239,16 @@ def alinea(tab: Tab, g: Graella) -> Alineacio | None:
         if l.text and not l.acords:
             sense_acords = True  # la tab no diu res d'aquesta línia: no vol dir "el mateix acord"
             continue
-        for a in sorted(l.acords, key=lambda a: a.col):
+        tokens = per_linia.get(li, [])
+        acords = sorted(l.acords, key=lambda a: a.col)
+        primera = next((c0 for c0, _ in _cols_paraules(l.text)), None) if l.text else None
+        for j, a in enumerate(acords):
             k = index_etiqueta(transposa(a.classe, semitons), g.etiquetes)
             if k is None:
                 continue
-            anc = _ancora(a.col, per_linia.get(li, [])) if l.text else None
+            anc = _ancora(a.col, tokens) if l.text else None
+            if primera is not None and j + 1 < len(acords) and acords[j + 1].col <= primera:
+                anc = None  # acord d'entrada abans de la lletra: el de la primera paraula és un altre
             seq.append((li, transposa(a.escrit, semitons), k, anc, l.heretada, sense_acords))
             sense_acords = False
     if len(seq) < 4:
@@ -251,6 +266,13 @@ def _forcada(seq: list, tab: Tab, g: Graella) -> np.ndarray:
     durada_pulsacio = float(np.median(np.diff(g.vores))) if U > 1 else 0.5
     logp = np.log(g.p_unitat + SUAU)
     emissio = logp[:, ks] - np.log(g.p_unitat.max(axis=1) + SUAU)[:, None]  # U × n, ≤ 0
+    ancorat = np.array([s[3] is not None and not s[4] for s in seq])
+    desde = (temps[:, None] - ancores[None, :]) / durada_pulsacio  # U × n, nan sense àncora
+    with np.errstate(invalid="ignore"):
+        a_prop = ancorat[None, :] & (desde >= -2 * TOLERANCIA_ANCORA) & (desde <= FINESTRA_TERRA)
+    emissio = np.where(a_prop, np.maximum(emissio, -TERRA_EMISSIO), emissio)
+    cost_salt = np.where(ancorat, COST_SALT_ANCORAT, COST_SALT)
+    salt_acumulat = np.concatenate([[0.0], np.cumsum(cost_salt)])  # començar a l'acord i: saltar 0..i-1
     metric = _cost_metric(g)
 
     # Buits permesos: abans del primer acord, després de l'últim, i entre seccions de la tab
@@ -285,7 +307,7 @@ def _forcada(seq: list, tab: Tab, g: Graella) -> np.ndarray:
         if u == 0:
             nou_C = np.full(n, neg)
             nou_C[0] = inici[0]
-            nou_C[1:] = inici[1:] - COST_SALT * np.arange(1, n)  # començar més endavant a la tab
+            nou_C[1:] = inici[1:] - salt_acumulat[1:n]  # començar més endavant a la tab
             pr = np.where(np.arange(n) == 0, 3, 2).astype(np.int8)
             nou_G = G.copy()
             prG = np.zeros(n + 1, dtype=np.int8)
@@ -293,7 +315,7 @@ def _forcada(seq: list, tab: Tab, g: Graella) -> np.ndarray:
             opcions = np.full((5, n), neg)
             opcions[0] = C
             opcions[1, 1:] = C[:-1] + inici[1:]
-            opcions[2, 2:] = C[:-2] - COST_SALT + inici[2:]
+            opcions[2, 2:] = C[:-2] - cost_salt[1:-1] + inici[2:]
             opcions[3] = np.where(buit_abans[:n], G[:n], neg) + inici
             amb_bucle = bucle_de >= 0
             opcions[4, amb_bucle] = C[bucle_de[amb_bucle]] - COST_BUCLE + inici[amb_bucle]

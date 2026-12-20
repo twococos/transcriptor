@@ -120,17 +120,20 @@ def _grups(beats: list[dict], desfasament: int, n_unitats: int) -> list[tuple[in
 
 
 def viterbi_compas(p_unitat: np.ndarray, beats: list[dict], desfasament: int,
-                   bonificacio: np.ndarray | None = None) -> np.ndarray:
+                   bonificacio: np.ndarray | None = None, suport_tall: np.ndarray | None = None) -> np.ndarray:
     """Seqüència d'etiquetes (índexs per unitat) amb un patró de divisió per compàs.
 
     Maximitza Σ log p − cost dels patrons − PENALITZACIO_CANVI_COMPAS·canvis. L'estat entre
     compassos és l'últim acord; dins el compàs, tros a tros amb el truc O(K) de `viterbi`.
     `bonificacio` (unitats × etiquetes) se suma a log p: els vots de les fonts externes (fonts/consens.py).
+    `suport_tall` (unitats, 0–1): les fonts hi canvien d'acord. El cost d'un patró es multiplica per
+    1 − (el mínim suport dels seus talls interns) i la penalització de cada canvi intern per 1 − suport.
     """
     logp = np.log(p_unitat + 1e-6)
     if bonificacio is not None:
         logp = logp + bonificacio
     n, k = logp.shape
+    suport = np.zeros(n) if suport_tall is None else suport_tall
     punts = np.zeros(k)
     rastre = []  # per compàs: (patró triat per acord final, [per patró: [(a, b, previ[k])]])
     for a, b in _grups(beats, desfasament, n):
@@ -139,6 +142,8 @@ def viterbi_compas(p_unitat: np.ndarray, beats: list[dict], desfasament: int,
         trossos_patrons = []
         for j, (patro, cost) in enumerate(_patrons(b - a)):
             v, trossos, x = punts, [], a
+            talls = np.cumsum((0,) + patro[:-1])[1:] + a  # unitats on comença cada tros intern
+            cost = cost * (1.0 - float(suport[talls].min())) if len(talls) else cost
             for t, llarg in enumerate(patro):
                 s = logp[x:x + llarg].sum(axis=0)
                 m = int(np.argmax(v))
@@ -155,7 +160,7 @@ def viterbi_compas(p_unitat: np.ndarray, beats: list[dict], desfasament: int,
                     m2 = int(np.argmax(v2))
                     previ = np.full(k, m)
                     previ[m] = m2
-                    v = v[previ] - PENALITZACIO_CANVI_COMPAS
+                    v = v[previ] - PENALITZACIO_CANVI_COMPAS * (1.0 - float(suport[x]))
                 trossos.append((x, x + llarg, previ))
                 v = v + s
                 x += llarg

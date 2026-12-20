@@ -107,3 +107,16 @@ def test_viterbi_compas_amb_anacrusi_i_compas_irregular():
     pu = _p_unitat("N G G C C C C D D E E E E", etiquetes)
     cami = chords_clean.viterbi_compas(pu, beats, 1)
     assert _acords(cami, etiquetes) == "N G G C C C C D D E E E E"
+
+
+def test_viterbi_compas_amb_suport_de_les_fonts_als_talls():
+    # Un temps aïllat que BTC veu feblement: sense fonts s'absorbeix; si les fonts hi canvien d'acord, es queda
+    etiquetes, _ = chords_clean.vocabulari("majmin")
+    pu = _p_unitat("A A A A G C D D E E E E", etiquetes, 0.45)
+    assert _acords(chords_clean.viterbi_compas(pu, _compas_4(12), 0), etiquetes) != "A A A A G C D D E E E E"
+    suport = np.zeros(12)
+    suport[[5, 6]] = 1.0  # les fonts canvien d'acord al 2n i al 3r temps del segon compàs
+    cami = chords_clean.viterbi_compas(pu, _compas_4(12), 0, suport_tall=suport)
+    assert _acords(cami, etiquetes) == "A A A A G C D D E E E E"
+    assert (chords_clean.viterbi_compas(pu, _compas_4(12), 0, suport_tall=np.zeros(12))
+            == chords_clean.viterbi_compas(pu, _compas_4(12), 0)).all()

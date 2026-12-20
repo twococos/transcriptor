@@ -92,12 +92,13 @@ def _traca(traca, tabs: list[TabCrua], normals: list, alineacions: list, motius:
         b = cons.bonificacio
         idx = np.argsort(-b, axis=1)[:, :3]
         bonificacio = [[[int(k), float(fila[k])] for k in ks if fila[k] > 0] for fila, ks in zip(b, idx)]
-    traca.pas("fonts", tabs=llista, bonificacio=bonificacio, grups=cons.n_grups)
+    suport = [round(float(x), 3) for x in cons.suport_tall] if cons.fonts else None
+    traca.pas("fonts", tabs=llista, bonificacio=bonificacio, grups=cons.n_grups, suport_tall=suport)
 
 
 def aplica(tabs: list[TabCrua], g: Graella, segs_audio: list[dict],
-           refes: Callable[[np.ndarray], list[dict]], traca=None) -> ResultatFonts:
-    """`refes(bonificacio)` torna a passar el Viterbi amb la bonificació i retorna els segments.
+           refes: Callable[[np.ndarray, np.ndarray], list[dict]], traca=None) -> ResultatFonts:
+    """`refes(bonificacio, suport_tall)` torna a passar el Viterbi amb la bonificació i retorna els segments.
     `traca` (traca.Traca, opcional): hi desa cada tab alineada i el consens, per al depurador."""
     alineacions, motius = [], []
     normals, motiu_de = [], {}
@@ -130,7 +131,7 @@ def aplica(tabs: list[TabCrua], g: Graella, segs_audio: list[dict],
     if not cons.fonts:
         return ResultatFonts(segs=segs_audio, alineacions=[], consens=None, fonts=fonts_info,
                              resum={"trobades": len(tabs), "valides": 0, "grups": 0})
-    segs = refes(cons.bonificacio)
+    segs = refes(cons.bonificacio, cons.suport_tall)
     for s in segs:
         s["raw"] = s["label"]
     consens_mod.grafia(segs, g.vores, cons, g.etiquetes)
