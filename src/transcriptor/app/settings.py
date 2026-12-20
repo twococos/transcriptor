@@ -30,6 +30,7 @@ class Preferencies:
     max_fils: int = 0  # 0 = automàtic
     dispositiu: str = "auto"
     arrencar_amb_windows: bool = False
+    actualitza_sol: bool = True  # instal·la sola les versions noves (app/actualitza.py)
     extra: dict = field(default_factory=dict)
 
     @property

@@ -80,9 +80,26 @@ envia el MSI a signar a SignPath.
   BD): una feina `new` i una `analyze`, totes dues `done`.
 - **No provat**: la finestra de l'app (sessió bloquejada), un Windows net, el MSI ja signat, CUDA.
 
+## Actualitzacions automàtiques (des de la 0.1.21)
+
+L'app ([app/actualitza.py](../src/transcriptor/app/actualitza.py)) mira les releases de GitHub un minut
+després d'obrir-se, cada 6 hores i quan l'API respon 426. Si n'hi ha una de més nova amb el MSI i a
+Configuració hi ha activat «Actualitza't sol» (per defecte):
+
+1. el worker no agafa més feina i acaba la cançó que té entre mans;
+2. baixa el MSI a `%TEMP%\Transcriptor-actualitzacio` i en comprova la mida i el sha256 (`digest` de l'API);
+3. llança un script de PowerShell separat i es tanca. L'script espera que l'app s'hagi tancat, fa
+   `msiexec /i … /qn DISPOSITIU=<cpu|cuda>` (el dispositiu de la instal·lació actual; registre al costat
+   del MSI), desa el codi a `%APPDATA%\Transcriptor\actualitzacio.json` i torna a obrir l'app (amagada si
+   ho estava; el worker es torna a engegar si anava).
+4. En obrir-se, l'app avisa «Actualitzat a la vX». Si el MSI ha fallat, queda la versió anterior i no ho
+   torna a provar sola fins d'aquí a 24 h (el botó «Actualitza ara» de Configuració sí).
+
+Només s'actualitzen les instal·lacions del MSI (`%LOCALAPPDATA%\Programs\Transcriptor`). Per provar-ho:
+`TX_ACTUALITZA_FORCA_VERSIO=0.1.20` fa creure a l'app que és aquella versió.
+
 ## Pendent
 
-- Autoactualització quan l'API respongui 426: ara l'app només avisa que cal actualitzar.
 - Validació CUDA en una GPU llogada.
 - SAC pot bloquejar DLL sense signar de dependències (ctranslate2) la primera vegada: vegeu
   docs/proves.md. Amb el MSI no s'ha reproduït.

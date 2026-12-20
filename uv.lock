@@ -1782,7 +1782,7 @@ wheels = [
 
 [[package]]
 name = "transcriptor"
-version = "0.1.20"
+version = "0.1.21"
 source = { editable = "." }
 dependencies = [
     { name = "beat-this" },

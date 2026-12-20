@@ -104,16 +104,25 @@ tbody tr { cursor: pointer; } tbody tr:hover { background: var(--accent-soft); }
   border: 1px solid var(--line); }
 .barra-p { display: inline-block; height: 8px; background: var(--primary); border-radius: 2px; vertical-align: middle; }
 /* Content */
-.ccols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
-.cfila { display: contents; }
+/* Dues targetes al costat (fons que ocupen tota la columna) dins una sola graella: les files queden alineades */
+.ccols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 18px; }
+.ctarg { grid-row: 1 / -1; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.ctarg.c0 { grid-column: 1; } .ctarg.c1 { grid-column: 2; }
+.ccap { position: relative; padding: 10px 14px 8px; border-bottom: 1px solid var(--line); margin-bottom: 6px; min-width: 0; }
+.ccap select { font-size: 15px; font-weight: 600; border: 1px solid transparent; background: transparent; padding: 2px 4px;
+  margin-left: -5px; max-width: 100%; cursor: pointer; }
+.ccap select:hover, .ccap select:focus { background: var(--accent-soft); border-color: var(--line); }
+.ccap select option, .ccap select optgroup { background: var(--panel); color: var(--text); }
+.ccap .desc { font-size: 12px; color: var(--muted); margin-top: 3px; }
+.ccap .desc a { color: inherit; word-break: break-all; }
+.cpeu { height: 10px; }
 .ccel { position: relative; font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; line-height: 18px;
-  white-space: pre; overflow-x: auto; padding: 1px 4px; border-radius: 3px; min-height: 20px; }
+  white-space: pre; overflow-x: auto; padding: 1px 4px; border-radius: 3px; min-height: 20px; margin: 0 10px; }
+.ccel.aprox { font-style: italic; color: var(--muted); }
+.ch.noal { text-decoration: line-through; opacity: .55; }
 .ccursor { position: absolute; width: 2px; background: var(--cursor); border-radius: 1px; pointer-events: none;
   height: 18px; display: none; }
 .ch.ara { outline: 2px solid var(--cursor); outline-offset: 1px; border-radius: 2px; }
-.triador { display: inline-flex; flex-wrap: wrap; gap: 3px; align-items: center; }
-.triador button { padding: 2px 8px; font-size: 12px; }
-.triador .titolet { margin-right: 2px; }
 /* Fonts: pestanyes */
 #fontsPestanyes { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--line); margin-bottom: 0; }
 #fontsPestanyes button { border-radius: 6px 6px 0 0; border-bottom: 0; font-size: 12.5px; }
@@ -229,17 +238,14 @@ textarea { font: inherit; font-size: 13px; width: 100%; color: var(--text); back
   </section>
 
   <section class="vista" id="vContent">
-    <div style="display: flex; gap: 8px 18px; flex-wrap: wrap; align-items: center; margin-bottom: 8px">
-      <span class="triador" id="trA"></span>
-      <span class="triador" id="trB"></span>
-    </div>
     <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 8px">
       <label><input type="checkbox" id="cDesplega"> desplega repeticions</label>
       <label title="Mentre sona, el content es desplaça perquè la línia que sona quedi a la vista"><input type="checkbox" id="cSegueix" checked> segueix la reproducció</label>
       <span class="petit"><span class="ch ok">acord igual</span> · <span class="ch mogut">a una altra paraula</span> ·
-        <span class="ch dif">diferent o no hi és</span> · <span class="ccel sol" style="display: inline">línia només en un costat</span></span>
+        <span class="ch dif">diferent o no hi és</span> · <span class="ccel sol" style="display: inline; margin: 0">línia només en un costat</span> ·
+        <span class="ch noal">acord de la tab sense alinear</span> · <i class="muted">temps aproximat</i></span>
     </div>
-    <div class="panel"><div class="ccols" id="ccols"></div></div>
+    <div class="ccols" id="ccols"></div>
   </section>
 
   <section class="vista" id="vFonts"><div id="fontsResum"></div><nav id="fontsPestanyes"></nav><div id="fontsCos" class="panel"></div></section>
@@ -1279,34 +1285,54 @@ function fontsContent() {
   const descRef = T.origen === "banc" ? "<b>Referència</b>: el content de la base de dades del banc de proves, escrit per una persona. És el que hauria de sortir."
     : T.info?.content_huma ? "<b>Content escrit per una persona</b>: el de la cançó quan es va fer l'anàlisi. És el que hauria de sortir."
     : "<b>Content de la web</b>: el que hi havia a la cançó quan es va fer l'anàlisi (escrit pel transcriptor).";
+  // {k, nom, c: content (o la tab), so: semitons de les formes al so, desc, grup, tab?}
+  const R = "Resultat", Pa = "Passos";
   const f = [
-    ["ref", nomRef(), T.referencia.content, capoRef, descRef],
-    ["comp", comp?.nom, comp?.content, comp?.capo ?? comp?.analisi?.capo_suggerit ?? 0,
-      T.origen === "web" ? "<b>Web ara</b>: el content que té ara la cançó a la web (potser editat a mà després de l'anàlisi)."
-        : "<b>Anàlisi comparada</b>: el content d'una altra anàlisi de la mateixa cançó (un altre run del banc, o la que es va desar en local)."],
-    ["sense", "Sense tabs", T.sense_fonts?.content, T.sense_fonts?.capo ?? T.capo,
-      "<b>Sense tabs</b>: tot el postprocés tornat a fer sense les tabs d'internet (només l'àudio i la lletra). Comparat amb el final, mostra què hi han canviat les tabs."],
-    ["estructura", "1 · Estructura detectada", T.nomes_analisi ? "" : P.estructura.content, T.capo,
-      "<b>Pas 1 · Estructura detectada</b>: acords i seccions just després de detectar l'estructura amb l'àudio i la lletra, abans de contrastar les seccions amb les tabs i de quadrar-les."],
-    ["seccions_fonts", "2 · Seccions de les tabs", T.nomes_analisi ? "" : P.seccions_fonts.content, T.capo,
-      "<b>Pas 2 · Seccions de les tabs</b>: després de corregir els noms i les fronteres de les seccions amb les que porten escrites les tabs."],
-    ["final", T.nomes_analisi ? "Content" : "3 · Final", T.content, T.capo,
-      "<b>Pas 3 · Final</b>: després de <i>quadra</i> (seccions amb un nombre de compassos múltiple de 4, sense compassos instrumentals dins de les seccions amb lletra) i del render. És el que es publica."],
+    { k: "ref", nom: nomRef(), c: T.referencia.content, so: capoRef, desc: descRef, grup: R },
+    { k: "comp", nom: comp?.nom, c: comp?.content, so: comp?.capo ?? comp?.analisi?.capo_suggerit ?? 0, grup: R,
+      desc: T.origen === "web" ? "<b>Web ara</b>: el content que té ara la cançó a la web (potser editat a mà després de l'anàlisi)."
+        : "<b>Anàlisi comparada</b>: el content d'una altra anàlisi de la mateixa cançó (un altre run del banc, o la que es va desar en local)." },
+    { k: "sense", nom: "Sense tabs", c: T.sense_fonts?.content, so: T.sense_fonts?.capo ?? T.capo, grup: R,
+      desc: "<b>Sense tabs</b>: tot el postprocés tornat a fer sense les tabs d'internet (només l'àudio i la lletra). Comparat amb el final, mostra què hi han canviat les tabs." },
+    { k: "estructura", nom: "1 · Estructura detectada", c: T.nomes_analisi ? "" : P.estructura.content, so: T.capo, grup: Pa,
+      desc: "<b>Pas 1 · Estructura detectada</b>: acords i seccions just després de detectar l'estructura amb l'àudio i la lletra, abans de contrastar les seccions amb les tabs i de quadrar-les." },
+    { k: "seccions_fonts", nom: "2 · Seccions de les tabs", c: T.nomes_analisi ? "" : P.seccions_fonts.content, so: T.capo, grup: Pa,
+      desc: "<b>Pas 2 · Seccions de les tabs</b>: després de corregir els noms i les fronteres de les seccions amb les que porten escrites les tabs." },
+    { k: "final", nom: T.nomes_analisi ? "Content" : "3 · Final", c: T.content, so: T.capo, grup: Pa,
+      desc: "<b>Pas 3 · Final</b>: després de <i>quadra</i> (seccions amb un nombre de compassos múltiple de 4, sense compassos instrumentals dins de les seccions amb lletra) i del render. És el que es publica." },
+    // Les tabs, amb els temps de l'alineació que n'ha fet el transcriptor. `transport` ja inclou el capo.
+    ...T.tabs.map((tab, i) => ({ k: "tab" + i, tab, c: tab.linies?.length ? tab : null, so: tab.transport ?? tab.capo ?? 0, grup: "Tabs",
+      nom: `${i + 1}. ${tab.site} ${tab.used ? "✓" : "✗"}${tab.transport ? ` (${tab.transport > 0 ? "+" : ""}${tab.transport})` : ""}`,
+      desc: `<b>Tab d'internet</b>: ${tab.used ? "<span class='ok'>feta servir al consens</span>" : `<span class='bad'>descartada: ${esc(tab.motiu || "—")}</span>`} · ` +
+        `encaix ${pct(tab.fit)} · pes ${tab.weight ?? "—"} · lletra aparellada ${pct(tab.matched)} · transport ${tab.transport ?? "—"} · capo ${tab.capo ?? 0} · ` +
+        `${(tab.acords || []).length} acords alineats. ` +
+        (tab.acords ? "Els acords, tal com estan escrits; el cursor i l'acord marcat segueixen l'alineació del transcriptor (ratllats: sense alinear)."
+          : "No s'ha alineat: els temps surten d'aparellar-ne la lletra.") +
+        (tab.url ? `<br><a href="${esc(tab.url)}" target="_blank" rel="noopener">${esc(tab.url)}</a>` : "") })),
   ];
-  return f.filter(([, , c]) => c);
+  return f.filter((x) => x.c);
 }
+const GRUPS_CONTENT = ["Resultat", "Passos", "Tabs"];
+/** Si el que hi havia triat a cada targeta no existeix en aquesta cançó, l'opció per defecte. */
 function omplirSelectorsContent() {
-  const f = fontsContent(), per = (k) => f.some(([x]) => x === k);
-  if (!per(S.ca)) S.ca = per("ref") ? "ref" : per("comp") ? "comp" : f[0]?.[0] || "";
-  if (!per(S.cb)) S.cb = per("final") ? "final" : f[f.length - 1]?.[0] || "";
-  for (const [id, costat, nom] of [["trA", "ca", "Esquerra"], ["trB", "cb", "Dreta"]])
-    $(id).innerHTML = `<span class="titolet">${nom}</span>` + f.map(([k, n, , , desc]) =>
-      `<button data-k="${k}" data-costat="${costat}" class="${S[costat] === k ? "on" : ""}" data-desc="${esc(desc)}">${esc(n)}</button>`).join("");
+  const f = fontsContent(), per = (k) => f.some((x) => x.k === k);
+  if (!per(S.ca)) S.ca = per("ref") ? "ref" : per("comp") ? "comp" : f[0]?.k || "";
+  if (!per(S.cb)) S.cb = per("final") ? "final" : f[f.length - 1]?.k || "";
 }
-$("trA").onclick = $("trB").onclick = (e) => {
-  const b = e.target.closest("[data-k]"); if (!b) return;
-  S[b.dataset.costat] = b.dataset.k; guarda("depura-" + b.dataset.costat, b.dataset.k);
-  omplirSelectorsContent(); dibuixaContent();
+/** Capçalera d'una targeta: el selector del que s'hi veu i la descripció. */
+function capcaleraContent(s, f, triat) {
+  const opcions = GRUPS_CONTENT.map((g) => {
+    const xs = f.filter((x) => x.grup === g);
+    return xs.length ? `<optgroup label="${g}">` + xs.map((x) => `<option value="${x.k}"${x.k === triat ? " selected" : ""}>${esc(x.nom)}</option>`).join("") + "</optgroup>" : "";
+  }).join("");
+  const x = f.find((x) => x.k === triat);
+  return `<div class="ccap" style="grid-area: 1 / ${s + 1}"><select data-costat="${s ? "cb" : "ca"}" title="Què es veu en aquesta targeta">${opcions}</select>` +
+    `<div class="desc">${x?.desc || ""}</div></div>`;
+}
+$("ccols").onchange = (e) => {
+  const sel = e.target.closest("select[data-costat]"); if (!sel) return;
+  S[sel.dataset.costat] = sel.value; guarda("depura-" + sel.dataset.costat, sel.value);
+  dibuixaContent();
 };
 $("cDesplega").onchange = () => dibuixaContent();
 function alinea(A, B) {
@@ -1341,7 +1367,7 @@ function columnesAcords(l) {
   return l.acords.map((a) => { const pos = Math.max(a.pos, col); col = pos + a.ch.length + 1; return pos; });
 }
 function htmlLinia(l, classes) {
-  if (l.tipus === "sec") return esc(l.text);
+  if (l.tipus === "sec") return esc(l.text) + (l.sufix ? `<span class="muted"> ${esc(l.sufix)}</span>` : "");
   // Acords a sobre del text, a la seva columna
   let dalt = "", col = 0;
   columnesAcords(l).forEach((pos, i) => { const a = l.acords[i];
@@ -1380,7 +1406,10 @@ function tempsContent(L) {
     const invers = punts.map(([t, c]) => [c, t]);  // columna → temps, per als acords
     res[i] = { t0: x.start, t1: x.end, fila: l.acords.length ? 1 : 0, punts, acords: l.acords.map((ac) => interpola(invers, ac.pos)) };
   });
-  // La resta, repartida entre les línies aparellades del costat
+  return repartiu(L, res);
+}
+/** Les línies sense temps (`res[i]` null), repartides entre les que en tenen del costat (aproximat). */
+function repartiu(L, res) {
   for (let i = 0; i < L.length;) {
     if (res[i]) { i++; continue; }
     let k = i; while (k < L.length && !res[k]) k++;
@@ -1405,25 +1434,94 @@ function tempsContent(L) {
   }
   return res;
 }
+/**
+ * Les línies d'una tab (ja desplegada pel transcriptor) amb el model de llegeixContent. Cada acord porta
+ * `idx`, el seu ordre a la tab, que és el de `tab.acords` (l'alineació); cada línia, `li`, la de la tab.
+ */
+function liniesTab(tab) {
+  const L = []; let idx = 0;
+  (tab.linies || []).forEach((l, li) => {
+    const ant = tab.linies[li - 1];
+    if (l.seccio != null && (li === 0 || ant.seccio !== l.seccio || ant.repeticio !== l.repeticio))
+      L.push({ tipus: "sec", text: tab.seccions?.[l.seccio]?.nom || "?", sufix: l.repeticio ? `·${l.repeticio + 1}` : "", acords: [], li });
+    const text = l.text || "", acords = (l.acords || []).map(([pos, ch]) => ({ pos, ch, idx: idx++ }));
+    if (!text.trim() && !acords.length) return;
+    L.push({ tipus: /[\p{L}\p{N}]/u.test(text.replace(/\bx\d+\b/g, "")) ? "lletra" : "acords", text, acords, li });
+  });
+  return L;
+}
+/**
+ * Temps de cada línia d'una tab segons l'alineació del transcriptor (no pel text, com tempsContent):
+ * els acords, al temps on els ha posat (`tab.acords`); les paraules, les de l'anàlisi que ha aparellat
+ * amb aquella línia (`linia_paraula`: paraula → línia). Les línies sense res alineat, repartides
+ * (aproximat). `noal[q]`: l'acord q no s'ha alineat. Una tab descartada sense alinear: per text.
+ */
+function tempsTab(tab, L) {
+  if (!tab.acords) return tempsContent(L);
+  const W = S.T.analisi.words, perIdx = new Map(tab.acords.map((a) => [a.idx, a])), perLinia = new Map();
+  for (const [w, li] of Object.entries(tab.linia_paraula || {})) {
+    if (!W[+w]) continue;
+    if (!perLinia.has(+li)) perLinia.set(+li, []);
+    perLinia.get(+li).push(+w);
+  }
+  const res = L.map((l) => {
+    if (l.tipus === "sec") return null;
+    const ws = (perLinia.get(l.li) || []).sort((a, b) => a - b), al = l.acords.map((a) => perIdx.get(a.idx) || null);
+    const inicis = [...ws.map((w) => W[w].start), ...al.filter(Boolean).map((a) => a.t)];
+    if (!inicis.length) return null;
+    const punts = [];
+    if (ws.length) {
+      const cols = []; const re = /\S+/g; let m;
+      while ((m = re.exec(l.text))) if (normalitza(m[0]).length) cols.push(m.index);
+      // Una a una si n'hi ha les mateixes; si no, repartides per la línia
+      ws.forEach((w, q) => punts.push([W[w].start, cols.length === ws.length ? cols[q]
+        : cols[Math.round(q * (cols.length - 1) / Math.max(ws.length - 1, 1))] ?? 0]));
+    }
+    const colsAc = columnesAcords(l);
+    al.forEach((a, q) => { if (a) punts.push([a.t, colsAc[q]]); });
+    punts.sort((p, r) => p[0] - r[0]);
+    const t0 = Math.min(...inicis);
+    const t1 = Math.max(t0, ...ws.map((w) => W[w].end), ...al.filter(Boolean).map((a) => a.fi));
+    const fiCol = Math.max(l.text.trimEnd().length, ...colsAc.map((c, q) => c + l.acords[q].ch.length), 1);
+    punts.push([Math.max(t1, punts[punts.length - 1][0]), fiCol]);
+    const invers = punts.map(([t, c]) => [c, t]).sort((p, r) => p[0] - r[0]);  // columna → temps
+    return { t0, t1, fila: l.tipus === "lletra" && l.acords.length ? 1 : 0, punts,
+      acords: l.acords.map((a, q) => al[q]?.t ?? interpola(invers, colsAc[q])), noal: al.map((a) => !a) };
+  });
+  repartiu(L, res);
+  // Les repartides: tots els seus acords, sense alinear
+  res.forEach((x, i) => { if (x?.aprox) x.noal = L[i].acords.map((a) => !perIdx.has(a.idx)); });
+  return res;
+}
 // Estat del content mentre sona: per a cada costat, les cel·les i els temps de cada línia
 const CT = { costats: [], ara: [null, null], acord: [null, null], cursors: [], chW: 7.2, maScroll: 0 };
 function dibuixaContent() {
   if (!S.T) return;
-  const f = Object.fromEntries(fontsContent().map(([k, , c, so]) => [k, { c, so }]));
+  omplirSelectorsContent();
+  const llista = fontsContent(), f = Object.fromEntries(llista.map((x) => [x.k, x]));
   const a = f[S.ca], b = f[S.cb];
-  if (!a || !b) { $("ccols").innerHTML = "<span class='muted'>No hi ha content per comparar.</span>"; return; }
-  const prep = (x) => llegeixContent($("cDesplega").checked ? desplega(x.c) : x.c);
+  if (!a || !b) { $("ccols").style.gridTemplateRows = ""; $("ccols").innerHTML = "<span class='muted'>No hi ha content per comparar.</span>"; return; }
+  // Les tabs ja vénen desplegades
+  const prep = (x) => x.tab ? liniesTab(x.tab) : llegeixContent($("cDesplega").checked ? desplega(x.c) : x.c);
   const A = prep(a), B = prep(b);
-  const costats = [A, B].map((L) => ({ L, idx: new Map(L.map((l, i) => [l, i])), temps: tempsContent(L), cel: [] }));
-  const html = [];
-  for (const [la, lb] of alinea(A, B)) {
+  const costats = [[a, A], [b, B]].map(([x, L]) => ({ L, idx: new Map(L.map((l, i) => [l, i])),
+    temps: x.tab ? tempsTab(x.tab, L) : tempsContent(L), cel: [] }));
+  const files = alinea(A, B);
+  const html = [`<div class="ctarg c0"></div><div class="ctarg c1"></div>`, capcaleraContent(0, llista, S.ca), capcaleraContent(1, llista, S.cb)];
+  files.forEach(([la, lb], r) => {
     const cel = (s, l, altra, so, soAltra) => {
-      if (!l) return `<div class="ccel"></div>`;
+      const lloc = `grid-area: ${r + 2} / ${s + 1}`;
+      if (!l) return `<div class="ccel" style="${lloc}"></div>`;
       const i = costats[s].idx.get(l), tm = costats[s].temps[i], sol = !altra && l.tipus !== "sec";
-      return `<div class="ccel ${l.tipus === "sec" ? "sec" : ""} clic ${sol ? "sol" : ""}" data-s="${s}" data-i="${i}" data-t="${tm?.t0 ?? ""}">${htmlLinia(l, marcaAcords(l, altra, so, soAltra))}</div>`;
+      const classes = marcaAcords(l, altra, so, soAltra).map((c, q) => tm?.noal?.[q] ? c + " noal" : c);
+      return `<div class="ccel ${l.tipus === "sec" ? "sec" : ""} clic ${sol ? "sol" : ""} ${tm?.aprox && l.tipus !== "sec" ? "aprox" : ""}" style="${lloc}" ` +
+        `data-s="${s}" data-i="${i}" data-t="${tm?.t0 ?? ""}">${htmlLinia(l, classes)}</div>`;
     };
     html.push(cel(0, la, lb, a.so, b.so) + cel(1, lb, la, b.so, a.so));
-  }
+  });
+  html.push(`<div class="cpeu" style="grid-area: ${files.length + 2} / 1"></div>`);
+  // Files explícites: els fons de les targetes (grid-row 1 / -1) ocupen tota l'alçada
+  $("ccols").style.gridTemplateRows = `repeat(${files.length + 2}, auto)`;
   $("ccols").innerHTML = html.join("");
   for (const d of $("ccols").querySelectorAll("[data-i]")) costats[+d.dataset.s].cel[+d.dataset.i] = d;
   CT.costats = costats; CT.ara = [null, null]; CT.acord = [null, null];

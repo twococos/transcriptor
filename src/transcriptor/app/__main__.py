@@ -12,6 +12,8 @@
 - La icona (pystray) té un menú: activar/desactivar, obrir la finestra, sortir.
 - El worker corre en un fil; desactivar-lo l'atura netament (allibera la feina en curs).
 - El procés corre amb prioritat baixa perquè no alenteixi l'ordinador.
+- Les versions noves s'instal·len soles (actualitza.py): no agafa més feina, acaba la cançó en curs, baixa
+  el MSI, es tanca i l'script d'actualització la torna a obrir. Es pot desactivar a Configuració.
 """
 
 from __future__ import annotations
@@ -38,7 +40,8 @@ from ..config import Config
 from ..device import detecta
 from ..models import EstatDescarrega
 from ..worker import Client, EstatWorker, VersioMassaAntiga, Worker
-from . import classificacions, detalls, windows
+from ..versions import clau as clau_versio
+from . import actualitza, classificacions, detalls, windows
 from .grafics import (
     BotoCanvas,
     Consell,
@@ -682,6 +685,13 @@ class App:
         self.classificacions, self.classificacions_rebut = classificacions.carrega_desades()
         self.classificacions_demanades = 0.0  # time.monotonic() de l'última petició
         self.error_token: str | None = None
+        # Actualitzacions: la versió nova que hi ha a GitHub, la que s'instal·larà quan no transcrigui i
+        # si ja s'està baixant. `volia_actiu`: el worker s'ha de tornar a engegar després d'actualitzar.
+        self.versio_disponible: actualitza.Versio | None = None
+        self.actualitzacio_pendent: actualitza.Versio | None = None
+        self.actualitzant = False
+        self.estat_actualitzacio = ""
+        self.volia_actiu = False
 
         self.arrel = tk.Tk()
         self.arrel.title("Transcriptor")
@@ -738,6 +748,7 @@ class App:
         self.var_inactiu = tk.BooleanVar(value=p.nomes_inactiu)
         self.var_arrencada = tk.BooleanVar(value=windows.arrencada_activa())
         self.var_auto = tk.BooleanVar(value=p.actiu)
+        self.var_actualitza = tk.BooleanVar(value=p.actualitza_sol)
 
     def _capcalera(self, pare) -> None:
         c = ttk.Frame(pare)
@@ -816,8 +827,17 @@ class App:
         o.pack(fill="x", pady=(12, 0))
         for text, var in [("Només quan no faig servir l'ordinador (5 min sense teclat ni ratolí)", self.var_inactiu),
                           ("Arrenca amb Windows", self.var_arrencada),
-                          ("Comença a treballar en obrir l'app", self.var_auto)]:
+                          ("Comença a treballar en obrir l'app", self.var_auto),
+                          ("Actualitza't sol quan surti una versió nova", self.var_actualitza)]:
             ttk.Checkbutton(o, text=text, variable=var, style="Switch.TCheckbutton").pack(anchor="w", pady=3)
+        if not benvinguda:
+            a = ttk.Frame(f)
+            a.pack(fill="x", pady=(8, 0))
+            self.btn_actualitza = ttk.Button(a, text="Busca actualitzacions", command=self.actualitza_ara)
+            self.btn_actualitza.pack(side="left")
+            self.lbl_actualitzacio = ttk.Label(a, text="", style="Secundari.TLabel", wraplength=300, justify="left")
+            self.lbl_actualitzacio.pack(side="left", padx=8)
+            self._mostra_actualitzacio()
 
         b = ttk.Frame(f)
         b.pack(fill="x", pady=(18, 0))
@@ -842,6 +862,10 @@ class App:
 
     def _textos(self, fase: str) -> tuple[str, str]:
         e = self.estat
+        v = self.actualitzacio_pendent
+        if v and fase not in ("processant", "descarregant"):
+            return f"Actualitzant a la v{v.versio}…", ("Es baixa la versió nova. L'app es tancarà i es tornarà a obrir "
+                                                      "sola d'aquí a uns minuts.")
         if self.aturant and fase != "aturat":
             return "Aturant…", ("La cançó torna a la cua perquè la pugui fer un altre ordinador. "
                                 "S'atura en acabar el càlcul que té entre mans (uns segons).")
@@ -854,6 +878,8 @@ class App:
             if e.pas_feina:
                 temps = f" · {_rellotge(time.time() - e.inici_pas)}" if e.inici_pas else ""
                 detall += f"\nPas {e.i_pas} de {e.n_passos}: {e.pas_feina}{temps}"
+            if v:
+                detall += f"\nEn acabar aquesta cançó s'actualitzarà a la v{v.versio}."
             return "Transcrivint una cançó", detall
         if fase == "esperant":
             return "Esperant feina", "Ara no hi ha cap cançó a la cua. Ho tornarà a mirar d'aquí a una estona."
@@ -923,6 +949,8 @@ class App:
             self.mostres.append((time.monotonic(), self.bytes_descarregats))
         else:
             self.mostres.clear()
+        if self.actualitzacio_pendent and not self.actualitzant and self._fase() not in ("processant", "descarregant", "engegant"):
+            self._baixa_actualitzacio()
         self._refresca()
         self.arrel.after(1000, self._tic)
 
@@ -954,6 +982,12 @@ class App:
                     self._rep_classificacions(*dades)
                 elif tipus == "actualitza_classificacions":
                     self._actualitza_classificacions(forca=True)
+                elif tipus == "versio_nova":
+                    self._rep_versio(*dades)
+                elif tipus == "msi_baixat":
+                    self._instal_la(*dades)
+                elif tipus == "versio_massa_antiga":
+                    self._cerca_actualitzacio()
                 self._refresca()
         except queue.Empty:
             pass
@@ -980,6 +1014,12 @@ class App:
         self.prefs.nomes_inactiu = self.var_inactiu.get()
         self.prefs.actiu = self.var_auto.get()
         self.prefs.arrencar_amb_windows = self.var_arrencada.get()
+        activa_actualitzacions = self.var_actualitza.get() and not self.prefs.actualitza_sol
+        self.prefs.actualitza_sol = self.var_actualitza.get()
+        if not self.prefs.actualitza_sol:
+            self.actualitzacio_pendent = None
+        elif activa_actualitzacions and self.versio_disponible:
+            self._rep_versio(self.versio_disponible, None)
         windows.configura_arrencada(self.prefs.arrencar_amb_windows, ordre_arrencada())
         self.prefs.desa()
 
@@ -1032,6 +1072,8 @@ class App:
             self._recarrega_fetes()
 
     def _pot_treballar(self) -> str | None:
+        if self.actualitzacio_pendent:
+            return "s'actualitza el Transcriptor"
         if self.prefs.nomes_inactiu:
             inactiu = windows.segons_inactiu()
             if inactiu < self.prefs.minuts_inactiu * 60:
@@ -1058,6 +1100,7 @@ class App:
             except PermissionError:
                 self.cues.put((tipus, (None, "token")))
             except VersioMassaAntiga as e:
+                self.cues.put(("versio_massa_antiga", None))
                 self.cues.put((tipus, (None, f"Cal actualitzar el Transcriptor (versió mínima {e})")))
             except Exception as e:  # noqa: BLE001 — sense connexió, servidor antic (404)…
                 log.info("Petició al servidor fallida (%s): %s", tipus, e)
@@ -1144,6 +1187,7 @@ class App:
         self.descarrega = EstatDescarrega()
         self.estat = self.worker.estat
         self.aturant = False
+        self.volia_actiu = True
 
         def corre() -> None:
             try:
@@ -1151,7 +1195,11 @@ class App:
                 if not self.worker.atura.is_set():
                     self.worker.bucle()
             except VersioMassaAntiga as e:
-                self.cues.put(("error", f"Cal actualitzar el Transcriptor (versió mínima {e})."))
+                self.cues.put(("versio_massa_antiga", None))
+                if self.prefs.actualitza_sol and actualitza.instal_lacio():
+                    log.warning("El servidor demana la versió %s: es busca l'actualització", e)
+                else:
+                    self.cues.put(("error", f"Cal actualitzar el Transcriptor (versió mínima {e})."))
             except PermissionError as e:
                 self.cues.put(("error", f"El servidor ha rebutjat el token: {e}"))
             except Exception as e:  # noqa: BLE001
@@ -1176,6 +1224,7 @@ class App:
         prepara(self.perfil, Config(), progres, self.descarrega)
 
     def desactiva(self) -> None:
+        self.volia_actiu = False
         if self.worker and self.fil and self.fil.is_alive():
             self.worker.atura.set()
             self.aturant = True
@@ -1214,6 +1263,117 @@ class App:
             self.icona.stop()
         self.arrel.after(0, self.arrel.destroy)
 
+    # ── Actualitzacions de l'app ────────────────────────────────────────────
+    def _cicle_actualitzacions(self) -> None:
+        """Un minut després d'obrir l'app i, després, cada 6 hores."""
+        self._cerca_actualitzacio()
+        self.arrel.after(6 * 3600 * 1000, self._cicle_actualitzacions)
+
+    def _cerca_actualitzacio(self) -> None:
+        if not actualitza.instal_lacio() or self.actualitzant:
+            return
+        self.estat_actualitzacio = "Buscant actualitzacions…"
+        self._mostra_actualitzacio()
+
+        def corre() -> None:
+            try:
+                self.cues.put(("versio_nova", (actualitza.cerca(), None)))
+            except Exception as e:  # noqa: BLE001 — sense connexió, límit de l'API de GitHub…
+                log.info("No s'han pogut consultar les actualitzacions: %s", e)
+                self.cues.put(("versio_nova", (None, "No s'ha pogut consultar si hi ha versions noves")))
+
+        threading.Thread(target=corre, daemon=True, name="actualitzacions").start()
+
+    def _rep_versio(self, v: actualitza.Versio | None, error: str | None) -> None:
+        self.versio_disponible = v
+        self.estat_actualitzacio = error or ""
+        if v and self.prefs.actualitza_sol and not self.actualitzacio_pendent:
+            if actualitza.fallada_recent(self.prefs.extra, v.versio):
+                self.estat_actualitzacio = f"La v{v.versio} no s'ha pogut instal·lar: es tornarà a provar demà"
+            else:
+                log.info("Hi ha la versió %s: s'instal·larà quan no estigui transcrivint", v.versio)
+                self.actualitzacio_pendent = v
+        self._mostra_actualitzacio()
+        self._refresca()
+
+    def actualitza_ara(self) -> None:
+        """El botó de Configuració: busca la versió nova o, si ja n'hi ha, l'instal·la (encara que les
+        actualitzacions automàtiques estiguin desactivades o hagi fallat fa poc)."""
+        if self.versio_disponible and not self.actualitzacio_pendent:
+            self.actualitzacio_pendent = self.versio_disponible
+            self._mostra_actualitzacio()
+            self._refresca()
+        elif not self.versio_disponible:
+            self._cerca_actualitzacio()
+
+    def _mostra_actualitzacio(self) -> None:
+        if not getattr(self, "lbl_actualitzacio", None) or not self.lbl_actualitzacio.winfo_exists():
+            return
+        v, pendent = self.versio_disponible, self.actualitzacio_pendent
+        if not actualitza.instal_lacio():
+            text, boto, actiu = "Només s'actualitza la instal·lació feta amb l'instal·lador", "Busca actualitzacions", False
+        elif pendent:
+            text = f"S'instal·larà la v{pendent.versio} quan acabi la cançó en curs"
+            boto, actiu = f"Actualitzant a la v{pendent.versio}…", False
+        elif v:
+            text, boto, actiu = f"Hi ha la v{v.versio} (tens la v{__version__})", f"Actualitza ara a la v{v.versio}", True
+        else:
+            text, boto, actiu = "", "Busca actualitzacions", True
+        self.lbl_actualitzacio.config(text=self.estat_actualitzacio or text)
+        self.btn_actualitza.config(text=boto, state="normal" if actiu else "disabled")
+
+    def _baixa_actualitzacio(self) -> None:
+        v = self.actualitzacio_pendent
+        self.actualitzant = True
+
+        def corre() -> None:
+            try:
+                self.cues.put(("msi_baixat", (v, actualitza.baixa(v), None)))
+            except Exception as e:  # noqa: BLE001
+                log.warning("No s'ha pogut baixar la v%s: %s", v.versio, e)
+                self.cues.put(("msi_baixat", (v, None, str(e))))
+
+        threading.Thread(target=corre, daemon=True, name="baixa-actualitzacio").start()
+
+    def _instal_la(self, v: actualitza.Versio, msi: Path | None, error: str | None) -> None:
+        if msi:
+            try:
+                self.prefs.extra["reactiva_despres"] = self.volia_actiu
+                self.prefs.desa()
+                actualitza.instal_la(msi, v.versio, amagat=self.arrel.state() == "withdrawn")
+            except OSError as e:
+                error = str(e)
+            else:
+                self.surt()
+                return
+        self.prefs.extra.pop("reactiva_despres", None)
+        self.prefs.extra["actualitzacio_fallida"] = {"versio": v.versio, "quan": time.time(), "error": error}
+        self.prefs.desa()
+        self.actualitzant = False
+        self.actualitzacio_pendent = None
+        self.estat_actualitzacio = f"No s'ha pogut baixar la v{v.versio}: {error}"
+        self._mostra_actualitzacio()
+        self._refresca()
+
+    def _resultat_actualitzacio(self) -> None:
+        """En obrir l'app després d'una actualització: avisa si ha anat bé o apunta que ha fallat."""
+        r = actualitza.llegeix_resultat()
+        if not r:
+            return
+        versio = str(r.get("versio") or "?")
+        if actualitza.ha_anat_be(r) and clau_versio(__version__) >= clau_versio(versio):
+            log.info("Actualitzat a la versió %s", versio)
+            self.prefs.extra.pop("actualitzacio_fallida", None)
+            self._notifica(f"Actualitzat a la v{versio}")
+        else:
+            log.warning("L'actualització a la versió %s ha fallat (msiexec %s); es queda la %s",
+                        versio, r.get("codi"), __version__)
+            self.prefs.extra["actualitzacio_fallida"] = {"versio": versio, "quan": time.time(), "codi": r.get("codi")}
+            self.estat_actualitzacio = f"No s'ha pogut instal·lar la v{versio}: es tornarà a provar demà"
+            self._mostra_actualitzacio()
+            self._notifica(f"No s'ha pogut actualitzar a la v{versio}")
+        self.prefs.desa()
+
     def executa(self, amagat: bool = False) -> None:
         """`amagat`: només a la icona (arrencada amb Windows). Si no, sempre es veu la finestra."""
         import pystray
@@ -1228,8 +1388,13 @@ class App:
         self.icona.run_detached()
         if amagat:
             self.arrel.withdraw()
-        if self.prefs.actiu and self.prefs.token_protegit:
+        reactiva = self.prefs.extra.pop("reactiva_despres", False)  # el worker anava abans d'actualitzar
+        if reactiva:
+            self.prefs.desa()
+        if (self.prefs.actiu or reactiva) and self.prefs.token_protegit:
             self.activa()
+        self.arrel.after(3000, self._resultat_actualitzacio)
+        self.arrel.after(60_000, self._cicle_actualitzacions)
         if windows.arrencada_activa():  # una arrencada desada per una versió anterior (sense --amagat)
             windows.configura_arrencada(True, ordre_arrencada())
         self._refresca()
