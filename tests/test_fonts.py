@@ -89,7 +89,7 @@ def _etiquetes_per_compas(segs: list[dict]) -> list[str]:
 def _executa(tabs, audio, **kw):
     g, gr = _escenari(audio, **kw)
     segs = acords_de_graella(gr, Config())
-    return segs, aplica.aplica(tabs, g, segs, lambda b: acords_de_graella(gr, Config(), b))
+    return segs, aplica.aplica(tabs, g, segs, lambda b, s=None: acords_de_graella(gr, Config(), b, s))
 
 
 AUDIO = ["C", "C", "Am", "Am", "G", "G", "C", "C"]  # BTC diu Am on la cançó fa F
@@ -127,19 +127,27 @@ def test_grafia_de_les_fonts():
     assert (g["label"], g["raw"]) == ("G/B", "G")
 
 
-def test_linia_sense_acords_no_opina():
-    # La tab només escriu els acords de la primera línia: la resta no vol dir "el mateix acord"
-    content = "<sec>Verse</sec>\n<ch>C</ch>hola que tal\nanem a casa\nmolt be gracies\nadeu amic meu"
-    g, _ = _escenari(AUDIO)
-    al = alinea(normalitza.tab(TabCrua(lloc="x", url="", titol="", artista="", content=content)), g)
-    assert al is None or (al.k_unitat[8:] == -1).all()
+def test_linies_sense_acords_repeteixen_el_cicle():
+    # La tab només escriu els acords de les primeres línies: la resta de la secció en repeteix el cicle
+    content = ("<sec>Verse</sec>\n<ch>C</ch>hola que <ch>F</ch>tal\n<ch>G</ch>anem a casa\nmolt be gracies\n"
+               "adeu amic meu\ni tant\n<sec>Chorus</sec>\nla la la")
+    t = normalitza.tab(TabCrua(lloc="x", url="", titol="", artista="", content=content))
+    assert [([a.escrit for a in l.acords], l.heretada) for l in t.linies] == [
+        (["C", "F"], False), (["G"], False), (["C", "F"], True), (["G"], True), (["C", "F"], True), ([], False)]
+
+
+def test_etiqueta_en_linia_obre_una_seccio():
+    content = "<sec>Estrofa 1</sec>\nIntro: <ch>Am</ch> <ch>F</ch> x2\n<ch>Am</ch>hola que tal"
+    t = normalitza.tab(TabCrua(lloc="x", url="", titol="", artista="", content=content))
+    assert [(t.seccions[l.seccio].tipus, l.text, [a.escrit for a in l.acords]) for l in t.linies] == [
+        ("Intro", "", ["Am", "F"]), ("Intro", "", ["Am", "F"]), ("Estrofa", "hola que tal", ["Am"])]
 
 
 def test_seccions_votades_per_les_tabs():
     tabs = [_tab("ultimate_guitar", ["C", "F", "G", "C"]), _tab("cifraclub", ["C", "F", "G", "C"], separador=" ")]
     g, gr = _escenari(AUDIO, segon="F")
     segs = acords_de_graella(gr, Config())
-    r = aplica.aplica(tabs, g, segs, lambda b: acords_de_graella(gr, Config(), b))
+    r = aplica.aplica(tabs, g, segs, lambda b, s=None: acords_de_graella(gr, Config(), b, s))
     elements = [{"tipus": "linia", "start": 4.0 * k, "end": 4.0 * k + 1.8, "word_range": [3 * k, 3 * k + 3],
                  "text": " ".join(ws), "acords": []} for k, ws in enumerate(PARAULES_LINIA)]
     detectades = [{"label": "Estrofa", "name": "Estrofa 1", "elements": [0, 1, 2, 3], "start": 0, "end": 14}]
@@ -164,3 +172,19 @@ def test_vot_de_cua_de_les_tabs():
     # Acords que la tab posa a la secció de després: cap; en una altra secció: propi
     assert fonts_seccions._vota_cua(al, zona(6, 8), vores, (0, 0), (1, 0)) == (2.0, 0.0)
     assert fonts_seccions._vota_cua(al, zona(6, 8), vores, (0, 0), (2, 0)) == (0.0, 2.0)
+
+
+def test_acord_ancorat_es_col_loca_encara_que_l_audio_no_l_admeti():
+    # La tab diu F a "molt be gracies"; l'àudio hi diu Am amb molta certesa: la tab no se'l salta
+    tabs = _tab("acordscatala", ["C", "C", "F", "G"])
+    g, _ = _escenari(["C", "C", "C", "C", "Am", "Am", "G", "G"], certesa=0.95)
+    al = alinea(normalitza.tab(tabs), g)
+    f = [a for a in al.acords if a.escrit == "F"]
+    assert f and al.plausible_unitat[f[0].inici] == 0.0
+    assert al.encaix < 1.0
+
+
+def test_acordscatala_sense_negreta_no_te_nom():
+    content = "<sec>Estrofa 1</sec>\n<ch>C</ch>hola que tal\n<sec>Tornada</sec>\n<ch>F</ch>anem a casa"
+    t = normalitza.tab(TabCrua(lloc="acordscatala", url="", titol="", artista="", content=content))
+    assert [(s.nom, s.tipus) for s in t.seccions] == [("?", None), ("Tornada", "Tornada")]

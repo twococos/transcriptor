@@ -186,6 +186,25 @@ def separa_seccio(text: str, acords: list[tuple[int, str]]) -> list[Linia]:
     return [(f"[{nom}]", []), (text[inici:], [(c - inici, a) for c, a in acords]), ("", [])]
 
 
+def blocs_sense_nom(linies: list[Linia]) -> list[Linia]:
+    """Webs on qui transcriu només marca algunes seccions ("CORO:"): un bloc de lletra sense
+    etiqueta després d'una línia en blanc és una secció sense nom ("[?]"), no la continuació de
+    l'última marcada (si no, una sola etiqueta "Intro" s'enduria tota la lletra que ve després)."""
+    sortida: list[Linia] = []
+    blanc = False
+    for text, acords in linies:
+        net = text.strip()
+        if not net and not acords:
+            blanc = True
+        elif blanc:
+            etiqueta = RE_SECCIO.match(text) or (not acords and RE_SECCIO_DOS_PUNTS.match(text))
+            if not etiqueta and sortida:
+                sortida.append(("[?]", []))
+            blanc = False
+        sortida.append((text, acords))
+    return sortida
+
+
 def parseja(html: str, url: str) -> TabCrua | None:
     try:
         sopa = BeautifulSoup(html, "html.parser")
@@ -197,7 +216,7 @@ def parseja(html: str, url: str) -> TabCrua | None:
         linies: list[Linia] = []
         for text, acords in linies_pre(pre):
             linies += separa_seccio(text, acords)
-        content = a_content(linies)
+        content = a_content(blocs_sense_nom(linies))
         if not content:
             return None
         m = _RE_CAPO.search(pre.get_text())

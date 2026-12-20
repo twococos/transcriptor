@@ -9,7 +9,12 @@
 3. Repeticions (`tab`): "x2"/"bis" sol repeteix el bloc anterior, "(x2)" al final repeteix la
    línia, una línia d'acords amb "x4" es repeteix, una secció citada sense contingut ("[Chorus]")
    copia l'última amb el mateix nom, i les estrofes sense cap acord hereten els de l'estrofa
-   anterior (marcades `heretada`: les tabs ho fan sovint i no sempre és cert).
+   anterior (marcades `heretada`: les tabs ho fan sovint i no sempre és cert). Dins d'una secció, les
+   línies de lletra sense acords que segueixen línies amb acords en repeteixen el cicle fins a la
+   propera línia amb acords (moltes tabs només escriuen els acords a les primeres línies); també
+   `heretada`.
+4. Etiquetes en línia: "Intro: Am F C G" obre una secció Intro amb una línia només d'acords; la lletra
+   que ve després torna a la secció d'abans.
 """
 
 from __future__ import annotations
@@ -19,6 +24,7 @@ import unicodedata
 
 from ..notation import NOTES, nota, transposa
 from ..structure import SECTION_TYPES
+from .text_pla import RE_SECCIO_DOS_PUNTS
 from .model import AcordTab, LiniaTab, SeccioTab, Tab, TabCrua
 
 _SOLFEIG = {"do": "C", "re": "D", "mi": "E", "fa": "F", "sol": "G", "la": "A", "si": "B"}
@@ -178,13 +184,14 @@ def tab(crua: TabCrua) -> Tab:
     per_nom: dict[str, list[LiniaTab]] = {}  # última aparició de cada secció, per clau del nom
     inici_seccio = inici_bloc = 0
     actual: int | None = None
+    torna_a: str | None = None  # nom de la secció a la qual torna la lletra després d'una etiqueta en línia
 
     def tanca_seccio() -> None:
         if actual is None:
             return
         propies = linies[inici_seccio:]
         s = seccions[actual]
-        if not propies:
+        if not propies and s.nom != "?":
             # Secció citada sense contingut ("[Chorus]"): copia l'última amb aquest nom o tipus
             font = per_nom.get(_clau(s.nom))
             if font is None and s.tipus:
@@ -197,8 +204,11 @@ def tab(crua: TabCrua) -> Tab:
     for i, cru in enumerate(crua.content.replace("\r", "").split("\n")):
         m = _RE_SEC.match(cru)
         if m:
+            torna_a = None
             tanca_seccio()
             nom = m.group(1)
+            if crua.lloc == "acordscatala" and re.fullmatch(r"Estrofa \d+", nom.strip()):
+                nom = "?"  # tabs baixades abans de la 0.1.22: el nom l'inventava el lector, no la web
             mr = _RE_REPETICIO_FINAL.search(nom)
             seccions.append(seccio(nom[: mr.start()] if mr and mr.start() > 0 else nom))
             actual = len(seccions) - 1
@@ -221,6 +231,21 @@ def tab(crua: TabCrua) -> Tab:
         if mr and (acords or mr.start() > 0):
             n = _vegades(mr)
             text = text[: mr.start()].rstrip()
+        if acords and RE_SECCIO_DOS_PUNTS.match(text):
+            # "Intro: Am F C G": secció pròpia per a aquesta línia (i les d'acords que la segueixin)
+            nom_ant = seccions[actual].nom if actual is not None else "?"
+            tanca_seccio()
+            seccions.append(seccio(text.strip().rstrip(":")))
+            actual = len(seccions) - 1
+            inici_seccio = inici_bloc = len(linies)
+            torna_a = torna_a or nom_ant
+            text = ""
+        elif torna_a is not None and re.search(r"\w", text):
+            tanca_seccio()
+            seccions.append(seccio(torna_a))
+            actual = len(seccions) - 1
+            inici_seccio = inici_bloc = len(linies)
+            torna_a = None
         if not re.search(r"\w", text):
             text = ""
         if not text and not acords:
@@ -230,6 +255,7 @@ def tab(crua: TabCrua) -> Tab:
         linies.extend(_copia(l, actual, k) for k in range(1, n))
     tanca_seccio()
     _hereta(linies, seccions)
+    _omple_linies(linies)
     return Tab(crua=crua, linies=linies, seccions=seccions, transport=crua.capo)
 
 
@@ -242,7 +268,7 @@ def _hereta(linies: list[LiniaTab], seccions: list[SeccioTab]) -> None:
             per_seccio.setdefault(l.seccio, []).append(l)
     darrera: dict[str, list[LiniaTab]] = {}
     for k, ls in sorted(per_seccio.items()):
-        tipus = seccions[k].tipus
+        tipus = seccions[k].tipus or ("?" if seccions[k].nom == "?" else None)  # "?": d'un bloc sense nom a l'altre
         if not tipus:
             continue
         if any(l.acords for l in ls):
@@ -256,6 +282,35 @@ def _hereta(linies: list[LiniaTab], seccions: list[SeccioTab]) -> None:
             escala = len(l.text) / max(len(m.text), 1)
             l.acords = [AcordTab(min(round(a.col * escala), len(l.text)), a.escrit, a.classe) for a in m.acords]
             l.heretada = True
+
+
+def _omple_linies(linies: list[LiniaTab]) -> None:
+    """Dins de cada secció (i repetició), les línies de lletra sense acords que segueixen línies amb
+    acords reben el cicle d'aquestes línies (columna proporcional), fins a la propera línia amb acords."""
+    model: list[LiniaTab] = []
+    j = 0
+    clau_ant = None
+    en_model = False  # l'última línia de lletra tenia acords propis: la següent amb acords amplia el model
+    for l in linies:
+        clau = (l.seccio, l.repeticio)
+        if clau != clau_ant:
+            model, j, en_model, clau_ant = [], 0, False, clau
+        if not l.text:
+            continue  # les línies només d'acords no compten
+        if l.acords:
+            if not en_model:
+                model, j = [], 0
+            model.append(l)
+            en_model = True
+            continue
+        en_model = False
+        if not model:
+            continue
+        m = model[j % len(model)]
+        j += 1
+        escala = len(l.text) / max(len(m.text), 1)
+        l.acords = [AcordTab(min(round(a.col * escala), len(l.text)), a.escrit, a.classe) for a in m.acords]
+        l.heretada = True
 
 
 def de_content(content: str, capo: int = 0, lloc: str = "bd") -> TabCrua:

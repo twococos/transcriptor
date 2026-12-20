@@ -6,8 +6,12 @@ l'anàlisi sap a quina secció de la tab correspon. Llavors:
 
 - **Talls**: entre dues línies seguides hi ha frontera si ho diu més de la meitat del pes de les
   fonts que les cobreixen totes dues. `structure.detecta` vota com una font més (PES_DETECCIO).
-  Les tabs sense marques de secció s'abstenen. Una zona instrumental sempre separa.
-- **Noms**: el tipus més votat de cada tram (Estrofa, Tornada, Pont…).
+  Les tabs sense marques de secció s'abstenen, i també quan totes dues línies són en seccions
+  sense tipus ("?": acordscatala només marca les tornades; LaCuerda, només el que vol qui
+  transcriu): només una frontera amb una secció amb tipus és fiable. Una zona instrumental sempre separa.
+- **Noms**: el tipus més votat de cada tram (Estrofa, Tornada, Pont…). Un bloc sense nom d'una web
+  que marca totes les tornades (acordscatala, en negreta) vota en contra de «Tornada»; si no queda
+  cap altre candidat, el tram és una estrofa.
 - **Instrumentals**: el tipus de la secció de la tab (Intro, Solo, Interludi, Outro) que té els
   acords que hi cauen.
 - **Cua o cap**: si la tab escriu els acords de la zona dins la mateixa secció que la línia
@@ -26,6 +30,22 @@ from .alinea import Alineacio
 PES_DETECCIO = 0.8
 MIN_APARELLADES = 0.6  # una tab amb menys lletra aparellada no vota seccions
 REPETIBLES = ("Instrumental", "Pont")
+NOMES_TORNADES = ("acordscatala",)  # webs que marquen totes les tornades: la resta de blocs no ho són
+SENSE_LLETRA = ("Intro", "Solo", "Instrumental", "Interludi")  # una línia de lletra aquí és un desbordament
+
+
+def _tipus_linia(al: Alineacio, sec: tuple[int, int]) -> str | None:
+    """Tipus de la secció de la tab d'una línia de lletra (None si no en té, o si és d'instrumental:
+    una sola etiqueta "Intro" sense res més s'enduria tota la lletra que ve després)."""
+    tipus = al.tab.seccions[sec[0]].tipus
+    return None if tipus in SENSE_LLETRA else tipus
+
+
+def _vota_seccions(al: Alineacio) -> bool:
+    """La tab marca prou seccions per votar: dues amb tipus, o una i blocs explícitament sense nom
+    («?», acordscatala). Una sola etiqueta en una tab sense «?» no diu res de la resta."""
+    amb_tipus = sum(s.tipus is not None for s in al.tab.seccions)
+    return amb_tipus >= 2 or (amb_tipus >= 1 and any(s.nom == "?" for s in al.tab.seccions))
 
 
 def _seccio_tab(al: Alineacio, e: dict) -> tuple[int, int] | None:
@@ -81,7 +101,7 @@ def corregeix(elements: list[dict], seccions: list[dict], fonts: list[tuple[Alin
               vores) -> tuple[list[dict], int]:
     """Retorna (seccions noves en el format de structure.detecta, línies que canvien de tipus o de tram)."""
     fonts = [(al, w) for al, w in fonts
-             if al.aparellades >= MIN_APARELLADES and sum(s.tipus is not None for s in al.tab.seccions) >= 2]
+             if al.aparellades >= MIN_APARELLADES and _vota_seccions(al)]
     if not fonts:
         return seccions, 0
     seccio_de: dict[int, int] = {i: k for k, s in enumerate(seccions) for i in s["elements"]}
@@ -99,6 +119,8 @@ def corregeix(elements: list[dict], seccions: list[dict], fonts: list[tuple[Alin
         for (al, w), sec in zip(fonts, per_font):
             if sec[a] is None or sec[b] is None:
                 continue
+            if _tipus_linia(al, sec[a]) is None and _tipus_linia(al, sec[b]) is None:
+                continue  # entre seccions sense nom, la tab no sap si hi ha frontera
             total += w
             if sec[a] != sec[b]:
                 si += w
@@ -121,10 +143,14 @@ def corregeix(elements: list[dict], seccions: list[dict], fonts: list[tuple[Alin
             vots[seccions[seccio_de[i]]["label"]] += PES_DETECCIO
             for (al, w), sec in zip(fonts, per_font):
                 if sec[i] is not None:
-                    tipus = al.tab.seccions[sec[i][0]].tipus
-                    if tipus and tipus not in ("Intro", "Outro"):  # una línia amb lletra no és una intro
+                    tipus = _tipus_linia(al, sec[i])
+                    if tipus and tipus != "Outro":  # una línia amb lletra no és una intro
                         vots[tipus] += w
-        noves.append({"label": vots.most_common(1)[0][0], "elements": list(tram)})
+                    elif tipus is None and al.tab.crua.lloc in NOMES_TORNADES:
+                        vots["Tornada"] -= w  # un bloc sense negreta d'acordscatala no és una tornada
+        candidats = [(v, t) for t, v in vots.items() if v > 0]
+        etiqueta = max(candidats)[1] if candidats else "Estrofa"
+        noves.append({"label": etiqueta, "elements": list(tram)})
     for i, e in enumerate(elements):
         if e["tipus"] != "instrumental":
             continue
@@ -156,6 +182,12 @@ def corregeix(elements: list[dict], seccions: list[dict], fonts: list[tuple[Alin
             fusionades[-1]["elements"].extend(s["elements"])
         else:
             fusionades.append(s)
+    # Un pont no va mai abans de la primera tornada: just abans d'una tornada és una pretornada
+    for k, s in enumerate(fusionades):
+        if s["label"] == "Tornada":
+            break
+        if s["label"] == "Pont" and k + 1 < len(fusionades) and fusionades[k + 1]["label"] == "Tornada":
+            s["label"] = "Pre-tornada"
     n_estrofa = 0
     for s in fusionades:
         s["elements"].sort()

@@ -54,7 +54,8 @@ def test_lacuerda_parseja():
     assert tab.versio == 5 and tab.capo == 0
     assert linies[0] == "<sec>Intro</sec>"
     assert linies[1] == "<ch>Am</ch>  <ch>E7</ch>  <ch>D</ch>  <ch>F</ch>  <ch>G</ch>"
-    assert linies[2] == "<ch>Am</ch>En la vida cono<ch>E7</ch>cí,"
+    assert linies[2] == "<sec>?</sec>"  # la lletra de després de la intro no és la intro
+    assert linies[3] == "<ch>Am</ch>En la vida cono<ch>E7</ch>cí,"
     assert "<sec>CORO</sec>" in linies
     assert "aunque solo uno fue<ch>F</ch>ra<ch>F#</ch>,  <ch>G</ch>" in linies
 
@@ -103,12 +104,12 @@ URL_AC = "https://www.acordscatala.cat/ca/sau/boig-per-tu"
 def test_acordscatala_parseja():
     tab = acordscatala.parseja(_html("acordscatala.html"), URL_AC)
     linies = _comprova_basic(tab, "Boig per tu", "Sau")
-    assert linies[0] == "<sec>Estrofa 1</sec>"
+    assert linies[0] == "<sec>?</sec>"  # només les tornades (negreta) tenen nom
     assert linies[1] == "Intro: <ch>FA</ch>   <ch>SIb</ch>    x4"
     assert linies[2] == "<ch>FA</ch> En la terra hu<ch>SIb</ch>mida escric"
     i = linies.index("<sec>Tornada</sec>")
     assert linies[i + 1] == "<ch>DO</ch> Se molt bé que des d´<ch>REm</ch>aquest bar"
-    assert "<sec>Estrofa 2</sec>" in linies
+    assert linies.count("<sec>?</sec>") >= 2 and not any("Estrofa" in l for l in linies)
     assert "      <ch>SOLm</ch> <ch>SIb</ch> <ch>MIb→SIb→DO</ch>" in linies  # acords en solfeig, tal com són
 
 
@@ -252,7 +253,8 @@ def test_echords_parseja():
     assert tab.capo == 2
     # Sense l'alternativa "(Simplified: Em G D A)"
     assert linies[:3] == ["<sec>Intro</sec>", "<ch>Em7</ch>    <ch>G</ch>  <ch>D4</ch>   <ch>A7(4)</ch>      (4x)",
-                          "<ch>Em7</ch>Today is <ch>G</ch>gonna be the day"]
+                          "<sec>?</sec>"]
+    assert linies[3] == "<ch>Em7</ch>Today is <ch>G</ch>gonna be the day"
     assert "Simplified" not in tab.content
 
 

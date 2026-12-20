@@ -22,7 +22,7 @@ from ..model import Candidat, TabCrua
 from ..navegador import Navegador
 from ..text_pla import a_content
 from . import acceptable, puntuacio, slug
-from .lacuerda import linies_pre, separa_seccio
+from .lacuerda import blocs_sense_nom, linies_pre, separa_seccio
 
 log = logging.getLogger(__name__)
 
@@ -95,7 +95,7 @@ def parseja(html: str, url: str) -> TabCrua | None:
         linies = []
         for text, acords in linies_pre(pre, "span"):
             linies += separa_seccio(text, acords)
-        content = a_content(linies)
+        content = a_content(blocs_sense_nom(linies))
         if not content:
             return None
         m = re.search(r"(\d+)", _text(sopa.select_one(".capo .hl")))

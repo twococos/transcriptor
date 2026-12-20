@@ -9,8 +9,9 @@ SOL#m...), que es deixen tal com surten (els passa a lletres normalitza.py).
 - Tab: port de src/lib/importers/acordscatala.ts del canconer. Títol a `#canco h1`, artista a
   `h2.nom_grup`, i la tab al `<pre>` de `.canco-container`: cada `<u>` és un tros de línia
   d'acords (pot acabar a la línia següent) i el `<strong>` marca les tornades. Com que no hi ha
-  noms de secció, es posa `<sec>Tornada</sec>` en entrar en negreta i `<sec>Estrofa N</sec>` en
-  sortir-ne.
+  noms de secció, es posa `<sec>Tornada</sec>` en entrar en negreta i `<sec>?</sec>` en sortir-ne:
+  la resta de blocs poden ser estrofes, pretornades o ponts, i una secció «?» no vota el nom
+  (fonts/seccions.py), només les fronteres amb les tornades.
 """
 
 from __future__ import annotations
@@ -120,9 +121,9 @@ def _linies_pre(pre: Tag) -> list[tuple[str, list[tuple[int, str]], bool]]:
 
 
 def _amb_seccions(linies: list[tuple[str, list[tuple[int, str]], bool]]) -> list[tuple[str, list[tuple[int, str]]]]:
-    """Afegeix "[Tornada]" en entrar a la negreta i "[Estrofa N]" en sortir-ne (i al començament)."""
+    """Afegeix "[Tornada]" en entrar a la negreta i "[?]" en sortir-ne (i al començament)."""
     sortida: list[tuple[str, list[tuple[int, str]]]] = []
-    actiu, estrofa = None, 0
+    actiu = None
     for i, (text, acords, fort) in enumerate(linies):
         if not text.strip() and not acords:
             sortida.append(("", []))
@@ -136,8 +137,7 @@ def _amb_seccions(linies: list[tuple[str, list[tuple[int, str]], bool]]) -> list
             if fort:
                 sortida.append(("[Tornada]", []))
             else:
-                estrofa += 1
-                sortida.append((f"[Estrofa {estrofa}]", []))
+                sortida.append(("[?]", []))
             actiu = fort
         sortida.append((text, acords))
     return sortida

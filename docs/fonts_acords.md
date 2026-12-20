@@ -1,4 +1,4 @@
-# Fonts d'acords externes (0.1.14, llocs nous a la 0.1.15)
+# Fonts d'acords externes (0.1.14, llocs nous a la 0.1.15, revisió a la 0.1.22)
 
 El transcriptor contrasta els acords i les seccions de l'anàlisi amb tabs d'internet, com ja fa amb
 la lletra (LRCLIB). Codi a `src/transcriptor/fonts/` i `src/transcriptor/stages/chords_source.py`.
@@ -30,20 +30,37 @@ la lletra (LRCLIB). Codi a `src/transcriptor/fonts/` i `src/transcriptor/stages/
 2. **Format comú** (`fonts/normalitza.py`). Cada pàgina es converteix al format `content` del
    canconer. Es normalitzen els acords (solfeig, bemolls, sufixos, baixos) i les seccions
    (sinònims en català, castellà, anglès i portuguès), i es despleguen les repeticions: `x2`, seccions
-   citades sense contingut, i estrofes sense acords que hereten els de l'anterior.
+   citades sense contingut, i estrofes sense acords que hereten els de l'anterior. Dins d'una secció,
+   les línies de lletra sense acords repeteixen el cicle de les línies amb acords d'abans fins a la
+   propera que en tingui (moltes tabs, i acordscatala sempre, només escriuen les primeres). Tots els
+   acords copiats van marcats com a heretats. "Intro: Am F C G" dins el text obre una secció Intro.
+
+   Seccions sense nom («?»): acordscatala només marca les tornades (negreta), i la resta de blocs
+   són «?». A LaCuerda, AcordesWeb i E-Chords, qui transcriu només marca algunes seccions: un bloc
+   sense etiqueta després d'una línia en blanc també és «?» (cal tornar a baixar la tab: el content
+   desat no guarda les línies en blanc).
 3. **Alineació amb l'àudio** (`fonts/alinea.py`). La lletra de la tab s'aparella amb les paraules de
    l'anàlisi, i cada acord s'ancora a la seva síl·laba. Una programació dinàmica sobre les pulsacions
-   decideix on comença exactament cada acord. Una línia de lletra sense acords no opina.
+   decideix on comença exactament cada acord. Un acord escrit sobre una síl·laba aparellada no es
+   pot saltar i l'àudio només en decideix la posició (fins a 4 pulsacions després de l'àncora,
+   l'emissió té un terra): la tab diu el que diu encara que l'àudio no hi estigui d'acord, i ho
+   decideix el consens. Els acords heretats o sense àncora sí que es poden saltar. Un acord d'entrada
+   abans de la primera paraula (amb un altre acord abans de la paraula) no té àncora.
 4. **Consens** (`fonts/consens.py`). Cada tab vota a cada pulsació amb un pes:
 
    pes = prior del lloc × vots × encaix amb l'àudio × encaix local × àncora
 
    Les còpies (mateixes línies amb els acords a les mateixes columnes) voten com una sola font. Els
-   vots se sumen a les log-probabilitats de BTC i es torna a passar el Viterbi per compàs. Finalment
-   s'adopta la grafia de les fonts (G/B, Cadd9) on la sostenen.
+   vots se sumen a les log-probabilitats de BTC i es torna a passar el Viterbi per compàs. Una sola
+   font no tomba un àudio molt segur; si diversos grups independents voten el mateix acord a la
+   mateixa pulsació, la bonificació es multiplica per 1 + 0,5·(grups − 1). On les fonts canvien
+   d'acord dins d'un compàs (`suport_tall`), el Viterbi rebaixa el cost dels patrons que hi tallen
+   (1+1+2, temps solts…), així els compassos amb diversos acords que escriuen les tabs no es
+   simplifiquen. Finalment s'adopta la grafia de les fonts (G/B, Cadd9) on la sostenen.
 5. **Seccions** (`fonts/seccions.py`). Cada tab vota on comença cada secció i de quin tipus és, i
-   `structure.detecta` vota com una font més. Després `postprocess/seccions.quadra` quadra les
-   fronteres amb el compàs com abans.
+   `structure.detecta` vota com una font més. Les seccions «?» no voten el nom, i entre dues
+   seccions sense tipus la tab s'absté del tall: només les fronteres amb una secció amb nom són
+   fiables. Després `postprocess/seccions.quadra` quadra les fronteres amb el compàs com abans.
 
 Sense cap tab vàlida, el resultat és exactament el de l'àudio sol.
 

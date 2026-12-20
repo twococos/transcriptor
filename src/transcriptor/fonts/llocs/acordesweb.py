@@ -20,7 +20,7 @@ from .. import http
 from ..model import Candidat, TabCrua
 from ..text_pla import a_content
 from . import acceptable, pla, puntuacio
-from .lacuerda import linies_pre, separa_seccio
+from .lacuerda import blocs_sense_nom, linies_pre, separa_seccio
 
 log = logging.getLogger(__name__)
 
@@ -76,7 +76,7 @@ def parseja(html: str, url: str) -> TabCrua | None:
         linies = []
         for text, acords in linies_pre(pre, "a"):
             linies += separa_seccio(text, acords)
-        content = a_content(linies)
+        content = a_content(blocs_sense_nom(linies))
         if not content:
             return None
         return TabCrua(lloc=LLOC, url=url, titol=titol, artista=artista, content=content)
