@@ -12,7 +12,7 @@
    anterior (marcades `heretada`: les tabs ho fan sovint i no sempre és cert). Dins d'una secció, les
    línies de lletra sense acords que segueixen línies amb acords en repeteixen el cicle fins a la
    propera línia amb acords (moltes tabs només escriuen els acords a les primeres línies); també
-   `heretada`.
+   `heretada`. Ara desactivat (`OMPLE_LINIES`).
 4. Etiquetes en línia: "Intro: Am F C G" obre una secció Intro amb una línia només d'acords; la lletra
    que ve després torna a la secció d'abans.
 """
@@ -152,6 +152,9 @@ _RE_CH = re.compile(r"<ch>([^<]*)</ch>")
 _RE_REPETICIO_SOLA = re.compile(r"^[\(\[]?\s*(?:x\s*(\d+)|(\d+)\s*x|(bis))\s*[\)\]]?:?$", re.I)
 _RE_REPETICIO_FINAL = re.compile(r"\s*[\(\[]?\s*(?:x\s*(\d+)|(\d+)\s*x|(bis))\s*[\)\]]?\s*$", re.I)
 MAX_REPETICIONS = 8
+# Repetir el cicle d'acords a les línies de lletra sense acords d'una secció. Desactivat: al banc de
+# referència (2026-12) hi posava acords que no hi són; el codi es manté per tornar-ho a provar.
+OMPLE_LINIES = False
 
 
 def _vegades(m: re.Match) -> int:
@@ -255,7 +258,8 @@ def tab(crua: TabCrua) -> Tab:
         linies.extend(_copia(l, actual, k) for k in range(1, n))
     tanca_seccio()
     _hereta(linies, seccions)
-    _omple_linies(linies)
+    if OMPLE_LINIES:
+        _omple_linies(linies)
     return Tab(crua=crua, linies=linies, seccions=seccions, transport=crua.capo)
 
 

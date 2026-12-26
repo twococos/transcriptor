@@ -95,3 +95,20 @@ Per revisar quan convingui (no s'ha tocat res del canconer):
 7. **Notació no estàndard** dins del content: acords amb fletxa ("E→A", "C→D"), solfeig com a text
    ("FA# SI (x8)"), i restes d'HTML a la lletra ("</em>", p. ex. a 3, 12 i 49).
 8. Vídeos que YouTube no deixa baixar (403 persistent): 24, 42, 107.
+
+## Banc de referència fet a mà («or», 2026-12)
+
+Cançons generades amb la 0.1.21 i corregides a mà escoltant-les, al canconer «Banc de referència» de la
+web. És la mesura principal: el banc de 108 cançons només serveix per veure regressions (les seves
+referències són importacions, i les d'acordscatala porten estrofes inventades).
+
+    uv run --no-sync python tools/exporta_banc_or.py --db <còpia de canconer.db de producció>
+    tx bench --dataset work/bench/or.jsonl --audio work/bench/audio_or --nom <nom>
+
+Com que les referències surten de la 0.1.21, el banc li dona una mica d'avantatge: un canvi que
+s'allunya del que l'usuari ha donat per bo compta com a error.
+
+Primera mesura (9 cançons, 0.1.21 → 0.1.22): recall d'acords +0,5, precisió −0,7, sèptimes +0,3 / −1,0,
+col·locació −0,9, estructura +1,1. Descartat al mateix banc: el reforç de diverses fonts (`BO_ACORD`),
+repetir el cicle d'acords a les línies buides (`OMPLE_LINIES`) i BTC sobre l'acompanyament
+(`tools/prova_btc2.py`: −1,2 de recall i −2,5 de sèptimes, tot i millorar una mica al banc vell).

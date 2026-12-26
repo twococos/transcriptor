@@ -33,7 +33,8 @@ la lletra (LRCLIB). Codi a `src/transcriptor/fonts/` i `src/transcriptor/stages/
    citades sense contingut, i estrofes sense acords que hereten els de l'anterior. Dins d'una secció,
    les línies de lletra sense acords repeteixen el cicle de les línies amb acords d'abans fins a la
    propera que en tingui (moltes tabs, i acordscatala sempre, només escriuen les primeres). Tots els
-   acords copiats van marcats com a heretats. "Intro: Am F C G" dins el text obre una secció Intro.
+   acords copiats van marcats com a heretats. Desactivat per defecte (`normalitza.OMPLE_LINIES`): al
+   banc de referència hi posava acords que no hi són. "Intro: Am F C G" dins el text obre una secció Intro.
 
    Seccions sense nom («?»): acordscatala només marca les tornades (negreta), i la resta de blocs
    són «?». A LaCuerda, AcordesWeb i E-Chords, qui transcriu només marca algunes seccions: un bloc
@@ -52,11 +53,11 @@ la lletra (LRCLIB). Codi a `src/transcriptor/fonts/` i `src/transcriptor/stages/
 
    Les còpies (mateixes línies amb els acords a les mateixes columnes) voten com una sola font. Els
    vots se sumen a les log-probabilitats de BTC i es torna a passar el Viterbi per compàs. Una sola
-   font no tomba un àudio molt segur; si diversos grups independents voten el mateix acord a la
-   mateixa pulsació, la bonificació es multiplica per 1 + 0,5·(grups − 1). On les fonts canvien
-   d'acord dins d'un compàs (`suport_tall`), el Viterbi rebaixa el cost dels patrons que hi tallen
-   (1+1+2, temps solts…), així els compassos amb diversos acords que escriuen les tabs no es
-   simplifiquen. Finalment s'adopta la grafia de les fonts (G/B, Cadd9) on la sostenen.
+   font no tomba un àudio molt segur (el reforç quan diversos grups voten el mateix acord,
+   `BO_ACORD`, és a 0: al banc de referència empitjorava). On les fonts canvien d'acord dins d'un
+   compàs (`suport_tall`, ple a partir d'1,5 de pes, és a dir, més d'una font), el Viterbi rebaixa
+   el cost dels patrons que hi tallen (1+1+2, temps solts…), així els compassos amb diversos acords
+   que escriuen les tabs no es simplifiquen. Finalment s'adopta la grafia de les fonts (G/B, Cadd9) on la sostenen.
 5. **Seccions** (`fonts/seccions.py`). Cada tab vota on comença cada secció i de quin tipus és, i
    `structure.detecta` vota com una font més. Les seccions «?» no voten el nom, i entre dues
    seccions sense tipus la tab s'absté del tall: només les fronteres amb una secció amb nom són

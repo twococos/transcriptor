@@ -41,7 +41,7 @@ MAX_COST_ANCORA = 8.0
 COST_TEMPS_FEBLE = {1: 0.0, "mig": 0.3, None: 1.0}  # inici d'acord a terra, a mig compàs, o a un altre temps
 COST_SALT = 3.0  # saltar-se un acord de la tab (heretat o sense àncora)
 COST_SALT_ANCORAT = 12.0  # saltar-se un acord escrit sobre una síl·laba aparellada: gairebé mai
-TERRA_EMISSIO = 0.5  # per unitat: un acord ancorat costa com a molt això encara que l'àudio no l'admeti…
+TERRA_EMISSIO = 1.0  # per unitat: un acord ancorat costa com a molt això encara que l'àudio no l'admeti…
 FINESTRA_TERRA = 4  # …però només fins a aquestes pulsacions després de l'àncora (després, l'àudio mana)
 COST_BUIT = 0.8  # per unitat sense opinió (només entre seccions de la tab i als extrems)
 COST_BUCLE = 0.5  # tornar a començar una línia només d'acords
@@ -292,6 +292,14 @@ def _forcada(seq: list, tab: Tab, g: Graella) -> np.ndarray:
                 primer -= 1
             if primer < i:
                 bucle_de[primer] = i  # el primer acord es pot començar des de l'últim
+    # Un bucle no pot passar de l'àncora del primer acord ancorat que ve després (si no, una intro
+    # en bucle s'empassa l'estrofa i deixa els acords de la lletra comprimits al final)
+    limit_bucle = np.full(n, np.inf)
+    seguent = np.inf
+    for i in range(n - 1, -1, -1):
+        limit_bucle[i] = seguent
+        if ancorat[i]:
+            seguent = ancores[i] - TOLERANCIA_ANCORA * durada_pulsacio
 
     neg = -1e9
     C = np.full(n, neg)
@@ -317,7 +325,7 @@ def _forcada(seq: list, tab: Tab, g: Graella) -> np.ndarray:
             opcions[1, 1:] = C[:-1] + inici[1:]
             opcions[2, 2:] = C[:-2] - cost_salt[1:-1] + inici[2:]
             opcions[3] = np.where(buit_abans[:n], G[:n], neg) + inici
-            amb_bucle = bucle_de >= 0
+            amb_bucle = (bucle_de >= 0) & (temps[u] < limit_bucle)
             opcions[4, amb_bucle] = C[bucle_de[amb_bucle]] - COST_BUCLE + inici[amb_bucle]
             pr = opcions.argmax(axis=0).astype(np.int8)
             nou_C = opcions.max(axis=0)

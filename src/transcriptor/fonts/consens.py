@@ -41,8 +41,9 @@ ENCAIX_PLE = 0.8  # a partir d'aquí, pes complet
 MIN_ENCAIX_LOCAL = 0.3
 LLINDAR_COPIA = 0.6  # Jaccard de línies (text + acords a la columna) a partir del qual són còpies
 LAMBDA = 1.5  # bonificació (en unitats de log p per pulsació) d'un grup amb pes 1
-SUPORT_PLE = 0.5  # pes de les fonts que canvien d'acord en una pulsació a partir del qual el tall és segur
-BO_ACORD = 0.5  # per cada grup independent més que vota exactament el mateix acord a la mateixa unitat
+SUPORT_PLE = 1.5  # pes de les fonts que canvien d'acord en una pulsació a partir del qual el tall és segur
+# (banc de referència, 2026-12: amb 0,5 una sola tab hi posava acords de més; cal més d'una font)
+BO_ACORD = 0.0  # per cada grup independent més que vota el mateix acord (desactivat: al banc de referència empitjorava)
 SEMBLANCA = {"igual": 1.0, "tercera": 0.6, "arrel": 0.3}
 MIN_SUPORT_GRAFIA = 0.5  # fracció del pes que ha de dir la mateixa grafia per adoptar-la
 

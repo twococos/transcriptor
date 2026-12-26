@@ -127,7 +127,8 @@ def test_grafia_de_les_fonts():
     assert (g["label"], g["raw"]) == ("G/B", "G")
 
 
-def test_linies_sense_acords_repeteixen_el_cicle():
+def test_linies_sense_acords_repeteixen_el_cicle(monkeypatch):
+    monkeypatch.setattr(normalitza, "OMPLE_LINIES", True)
     # La tab només escriu els acords de les primeres línies: la resta de la secció en repeteix el cicle
     content = ("<sec>Verse</sec>\n<ch>C</ch>hola que <ch>F</ch>tal\n<ch>G</ch>anem a casa\nmolt be gracies\n"
                "adeu amic meu\ni tant\n<sec>Chorus</sec>\nla la la")

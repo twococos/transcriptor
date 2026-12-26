@@ -29,6 +29,7 @@ CANVIS: dict[str, set[str]] = {
     "0.1.15": {POSTPROCES},  # més fonts d'acords (Cifra Club, E-Chords, AcordesWeb); rodes "(x3)" i cues de secció
     "0.1.18": {POSTPROCES},  # es refà tot perquè cada anàlisi tingui la traça del depurador (worker ≥ 0.1.17)
     "0.1.19": {POSTPROCES},  # sense compassos instrumentals a les seccions amb lletra: els acords van a les línies
+    "0.1.22": {POSTPROCES},  # fonts: acords ancorats a la lletra, suport als talls, seccions «?» i etiquetes en línia
 }
 
 
