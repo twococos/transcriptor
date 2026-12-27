@@ -24,4 +24,4 @@ VOLUME /dades
 RUN useradd --create-home tx && mkdir -p /dades && chown -R tx /dades
 USER tx
 ENTRYPOINT ["tx", "worker"]
-CMD ["--api", "https://guitarreo.cat", "--token", "CANVIA-HO", "--device", "cpu"]
+CMD ["--api", "https://www.sonat.cat", "--token", "CANVIA-HO", "--device", "cpu"]

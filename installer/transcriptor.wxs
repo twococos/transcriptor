@@ -10,7 +10,7 @@
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="Transcriptor"
-           Manufacturer="El Cançoner (guitarreo.cat)"
+           Manufacturer="El Cançoner (sonat.cat)"
            Version="$(Versio)"
            UpgradeCode="6B0C5E1F-6E7A-4B8E-9C37-7A1B2D9C4E51"
            Scope="perUser"
@@ -21,7 +21,7 @@
 
     <Icon Id="transcriptor.ico" SourceFile="$(Stage)\transcriptor.ico" />
     <Property Id="ARPPRODUCTICON" Value="transcriptor.ico" />
-    <Property Id="ARPURLINFOABOUT" Value="https://guitarreo.cat" />
+    <Property Id="ARPURLINFOABOUT" Value="https://www.sonat.cat" />
     <Property Id="ARPNOMODIFY" Value="1" />
     <Property Id="DISPOSITIU" Value="auto" Secure="yes" />
 

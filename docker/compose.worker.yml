@@ -6,7 +6,7 @@ services:
     build:
       context: ..
       dockerfile: docker/Dockerfile.cpu
-    command: ["--api", "${TX_API:-https://guitarreo.cat}", "--token", "${TX_TOKEN}", "--device", "cpu"]
+    command: ["--api", "${TX_API:-https://www.sonat.cat}", "--token", "${TX_TOKEN}", "--device", "cpu"]
     restart: unless-stopped
     cpus: 3            # i5-7500: en deixa un per a la web
     mem_limit: 5g      # ~6,5 GB lliures; Whisper turbo int8 + demucs hi caben en seqüència

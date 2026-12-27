@@ -70,7 +70,7 @@ def _similitud(a: str, b: str) -> float:
 
 
 def _cerca(params: dict, intents: int = 6) -> list[dict]:
-    capcalera = {"User-Agent": f"transcriptor/{__version__} (https://guitarreo.cat)"}
+    capcalera = {"User-Agent": f"transcriptor/{__version__} (https://www.sonat.cat)"}
     for i in range(intents):
         try:
             r = requests.get(URL_LRCLIB, params=params, headers=capcalera, timeout=20)

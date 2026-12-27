@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .windows import desprotegeix, protegeix
 
-API_PER_DEFECTE = "https://guitarreo.cat"
+API_PER_DEFECTE = "https://www.sonat.cat"
 
 
 def dir_app() -> Path:

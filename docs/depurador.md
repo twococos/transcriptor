@@ -24,7 +24,7 @@ Executa `tx depura` des del directori del transcriptor. El banc és a `work/benc
 **La pàgina:**
 - És `public/depurador/index.html` (a `/depurador`), una còpia de `depura.html`.
 - Després de canviar-la, `uv run python tools/copia_depurador.py` la copia al canconer
-  (`../guitarreopuntcat`). Cal fer-ne commit als dos repositoris.
+  (`../sonatpuntcat`). Cal fer-ne commit als dos repositoris.
 
 **La traça:**
 - El worker (0.1.17+) puja la traça de cada feina amb el resultat. La 0.1.18 marca totes les

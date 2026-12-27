@@ -6,7 +6,7 @@ mateixos camps que work/bench/dataset.jsonl, i l'àudio que falti es baixa a wor
 
 La BD s'obre només en lectura. Si n'hi ha més d'un amb el mateix títol, es pot triar per id.
 
-Ús: uv run --no-sync python tools/exporta_banc_or.py [--db ../guitarreopuntcat/data/canconer.db]
+Ús: uv run --no-sync python tools/exporta_banc_or.py [--db ../sonatpuntcat/data/canconer.db]
         [--canconer "Banc de referència" | --canconer-id N] [--sense-audio]
     i després: tx bench --dataset work/bench/or.jsonl --audio work/bench/audio_or --nom or_base
 """
@@ -45,7 +45,7 @@ def cancons(db: Path, titol: str, canconer_id: int | None) -> list[dict]:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--db", default="../guitarreopuntcat/data/canconer.db")
+    ap.add_argument("--db", default="../sonatpuntcat/data/canconer.db")
     ap.add_argument("--canconer", default="Banc de referència")
     ap.add_argument("--canconer-id", type=int)
     ap.add_argument("--sense-audio", action="store_true", help="no baixa l'àudio que falti")

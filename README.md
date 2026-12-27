@@ -2,7 +2,7 @@
 
 Donada una cançó (URL de YouTube o fitxer d'àudio), n'extreu lletra, acords, tonalitat, tempo,
 compassos i seccions, i genera el `content` amb `<ch>`/`<sec>` per a l'editor d'El Cançoner
-(guitarreo.cat).
+(sonat.cat).
 
 - Pla complet: [PLAN_TRANSCRIPCIO.md](PLAN_TRANSCRIPCIO.md)
 - Proves d'eines (Fase 0): [docs/proves.md](docs/proves.md)
@@ -44,7 +44,7 @@ uv run --no-sync tx run cançó.mp3 --lyrics lletra.txt --title ... --artist ...
 uv run --no-sync tx bench --nom prova [--ids 110,111] [--nomes-postproces]
 
 # Worker (quan existeixi l'API de la Fase 6)
-uv run --no-sync tx worker --api https://guitarreo.cat --token ...
+uv run --no-sync tx worker --api https://www.sonat.cat --token ...
 
 # App d'escriptori
 uv run --no-sync pythonw -m transcriptor.app
@@ -102,7 +102,7 @@ El Transcriptor no envia cap informació a cap sistema de la xarxa si l'usuari n
 - Baixa l'àudio de l'URL que se li indica (YouTube, amb yt-dlp), la lletra de [LRCLIB](https://lrclib.net)
   i, el primer cop, els models (Hugging Face, GitHub).
 - El worker i l'app d'escriptori només es connecten al servidor d'El Cançoner que l'usuari configura
-  (per defecte `https://guitarreo.cat`) i amb el token que l'usuari hi introdueix. Hi envien el
+  (per defecte `https://www.sonat.cat`) i amb el token que l'usuari hi introdueix. Hi envien el
   resultat de les feines, la versió del Transcriptor, el nom de l'ordinador i el dispositiu de
   càlcul (CPU o el model i la memòria de la GPU). Sense token
   configurat, no s'hi connecten.

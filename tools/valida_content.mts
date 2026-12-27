@@ -2,7 +2,7 @@
  * Valida contents generats pel transcriptor amb el codi real del canconer (només lectura).
  *
  * Ús: node --experimental-strip-types tools/valida_content.mts <fitxer.txt>...
- * Variable CANCONER_DIR: arrel del repo del canconer (per defecte ../guitarreopuntcat).
+ * Variable CANCONER_DIR: arrel del repo del canconer (per defecte ../sonatpuntcat).
  *
  * Comprova: round-trip serialize(parse(x)) === x, noms de secció vàlids (SECTION_TYPES) i
  * acords amb format conegut. Surt amb codi 1 si algun fitxer falla.
@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 
-const arrel = resolve(process.env.CANCONER_DIR ?? "../guitarreopuntcat")
+const arrel = resolve(process.env.CANCONER_DIR ?? "../sonatpuntcat")
 const model = await import(pathToFileURL(resolve(arrel, "src/lib/editor/model.ts")).href)
 const seccions = await import(pathToFileURL(resolve(arrel, "src/lib/editor/sections.ts")).href)
 

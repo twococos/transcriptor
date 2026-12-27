@@ -10,7 +10,7 @@
 -->
 <artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
   <zip-file>
-    <msi-file path="Transcriptor-*.msi" subject="Transcriptor" author="El Cançoner (guitarreo.cat)">
+    <msi-file path="Transcriptor-*.msi" subject="Transcriptor" author="El Cançoner (sonat.cat)">
       <authenticode-sign />
     </msi-file>
   </zip-file>

@@ -1,7 +1,7 @@
 [project]
 name = "transcriptor"
 version = "0.1.22"
-description = "De l'àudio a lletra + acords sincronitzats per a El Cançoner (guitarreo.cat)"
+description = "De l'àudio a lletra + acords sincronitzats per a El Cançoner (sonat.cat)"
 readme = "README.md"
 requires-python = ">=3.11,<3.12"
 dependencies = [

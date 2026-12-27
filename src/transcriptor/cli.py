@@ -2,7 +2,7 @@
 
     tx run <url|fitxer> [--lyrics fitxer.txt] [--title T] [--artist A] [--lang ca] [--device auto]
     tx bench [--n 20] [--ids 110,111] [--config configs/x.yaml]
-    tx worker --api https://guitarreo.cat --token ... [--device auto]
+    tx worker --api https://www.sonat.cat --token ... [--device auto]
     tx visor <analysis.json|directori> [--audio fitxer]
     tx depura [analysis.json|clau]
 """

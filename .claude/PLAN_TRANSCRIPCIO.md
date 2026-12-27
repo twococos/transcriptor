@@ -222,7 +222,7 @@ Decisions a l'inici del document. Protocol complet a `docs/api_worker.md`.
   - Admin: `GET|POST /api/admin/transcriptions` (estat; encuar una o moltes, o `analyzeMissing` per a totes les públiques sense anàlisi), `PATCH /api/admin/transcriptions/[id]` (cancel·lar/reintentar), `POST /api/admin/transcription-workers` (crea i retorna el token un sol cop), `PATCH|DELETE /api/admin/transcription-workers/[id]`.
   - Lease de 10 min; les feines caducades tornen a la cua en el claim següent (sense temporitzador).
 - UI: pestanya "Transcripcions" al panell d'admin (encuar per línies `url, títol, artista`, analitzar les publicades, cua amb estat/accions, workers i tokens). Al `NewSongStartPopup`, un enllaç de YouTube ofereix "Transcriure des de l'àudio".
-- **Worker CLI** (`tx worker --api https://guitarreo.cat --token ... [--device auto]`): envia l'anàlisi compacta i classifica les fallades (`kind: permanent|temporary`).
+- **Worker CLI** (`tx worker --api https://www.sonat.cat --token ... [--device auto]`): envia l'anàlisi compacta i classifica les fallades (`kind: permanent|temporary`).
 
 **Pendent per tancar la fase**: fusionar la branca i desplegar; crear un worker a l'admin de producció i processar-hi 5 cançons reals des del PC.
 
